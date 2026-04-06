@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { eq, and, isNull } from 'drizzle-orm';
 import { controlDb } from '../db/control/client.js';
-import { users, sessions, tenants, userTenants } from '../db/control/schema.js';
+import { users, sessions, tenants, userTenants, tenantEvents } from '../db/control/schema.js';
 import { hashPassword, verifyPassword } from '../utils/password.js';
 import {
   generateAccessToken,
@@ -66,47 +66,54 @@ router.post('/register', async (req, res) => {
     const externalOrgId = `org_${crypto.randomUUID()}`;
     const tenantSlug = await getUniqueTenantSlug(tenantName);
 
-    const [createdUser] = await controlDb
-      .insert(users)
-      .values({
-        email: normalizedEmail,
-        passwordHash,
-        name: name?.trim() || null,
-      })
-      .returning({
-        id: users.id,
-        email: users.email,
-        name: users.name,
-        lastActiveTenantId: users.lastActiveTenantId,
-        createdAt: users.createdAt,
+    const { createdUser, createdTenant } = await controlDb.transaction(async (tx) => {
+      const [txUser] = await tx
+        .insert(users)
+        .values({
+          email: normalizedEmail,
+          passwordHash,
+          name: name?.trim() || null,
+        })
+        .returning({
+          id: users.id,
+          email: users.email,
+          name: users.name,
+          lastActiveTenantId: users.lastActiveTenantId,
+          createdAt: users.createdAt,
+        });
+
+      const [txTenant] = await tx
+        .insert(tenants)
+        .values({
+          externalOrgId,
+          name: tenantName,
+          slug: tenantSlug,
+          status: 'provisioning',
+        })
+        .returning({
+          id: tenants.id,
+          externalOrgId: tenants.externalOrgId,
+          name: tenants.name,
+          slug: tenants.slug,
+          region: tenants.region,
+        });
+
+      await tx.insert(userTenants).values({
+        userId: txUser!.id,
+        tenantId: txTenant!.id,
+        role: 'owner',
       });
 
-    const [createdTenant] = await controlDb
-      .insert(tenants)
-      .values({
-        externalOrgId,
-        name: tenantName,
-        slug: tenantSlug,
-        status: 'provisioning',
-      })
-      .returning({
-        id: tenants.id,
-        externalOrgId: tenants.externalOrgId,
-        name: tenants.name,
-        slug: tenants.slug,
-        region: tenants.region,
-      });
+      await tx
+        .update(users)
+        .set({ lastActiveTenantId: txTenant!.id, updatedAt: new Date() })
+        .where(eq(users.id, txUser!.id));
 
-    await controlDb.insert(userTenants).values({
-      userId: createdUser!.id,
-      tenantId: createdTenant!.id,
-      role: 'owner',
+      return {
+        createdUser: txUser!,
+        createdTenant: txTenant!,
+      };
     });
-
-    await controlDb
-      .update(users)
-      .set({ lastActiveTenantId: createdTenant!.id, updatedAt: new Date() })
-      .where(eq(users.id, createdUser!.id));
 
     try {
       const job = await addTenantProvisionJob({
@@ -126,6 +133,22 @@ router.post('/register', async (req, res) => {
         { err: queueErr, tenantId: createdTenant!.id, userId: createdUser!.id },
         'Failed to enqueue tenant provisioning from register flow',
       );
+
+      await controlDb.transaction(async (tx) => {
+        await tx
+          .update(tenants)
+          .set({ status: 'migration_pending', updatedAt: new Date() })
+          .where(eq(tenants.id, createdTenant!.id));
+
+        await tx.insert(tenantEvents).values({
+          tenantId: createdTenant!.id,
+          event: 'provision_queue_failed',
+          metadata: JSON.stringify({
+            userId: createdUser!.id,
+            reason: queueErr instanceof Error ? queueErr.message : String(queueErr),
+          }),
+        });
+      });
     }
 
     const tenantContext = await resolveTenantContext(createdUser!.id);

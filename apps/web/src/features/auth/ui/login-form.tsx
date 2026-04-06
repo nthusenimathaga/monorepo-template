@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Button } from '@heroui/react';
+import { Button, FieldError, Input, Label, TextField } from '@heroui/react';
 import { ApiError } from '@neon-monorepo/api-client';
 import { useAuth } from '../model/use-auth';
 
@@ -30,29 +30,29 @@ export function LoginForm({ onSwitch }: { onSwitch: () => void }) {
 
     return (
         <form className="space-y-5" onSubmit={handleSubmit}>
-            <label className="flex flex-col gap-2 text-sm uppercase tracking-[0.12em] text-muted">
-                Email
-                <input
-                    className="h-11 border border-border bg-field-background px-3 font-sans text-base text-field-foreground outline-none ring-0 focus:border-accent"
+            <TextField isRequired>
+                <Label className="text-sm uppercase tracking-[0.12em] text-muted">Email</Label>
+                <Input
+                    className="h-11"
                     type="email"
                     value={email}
                     onChange={(event) => setEmail(event.target.value)}
                     required
                 />
-            </label>
+            </TextField>
 
-            <label className="flex flex-col gap-2 text-sm uppercase tracking-[0.12em] text-muted">
-                Password
-                <input
-                    className="h-11 border border-border bg-field-background px-3 font-sans text-base text-field-foreground outline-none ring-0 focus:border-accent"
+            <TextField isRequired>
+                <Label className="text-sm uppercase tracking-[0.12em] text-muted">Password</Label>
+                <Input
+                    className="h-11"
                     type="password"
                     value={password}
                     onChange={(event) => setPassword(event.target.value)}
                     required
                 />
-            </label>
+            </TextField>
 
-            {error ? <p className="text-sm text-danger">{error}</p> : null}
+            {error ? <FieldError>{error}</FieldError> : null}
 
             <div className="space-y-3 pt-2">
                 <Button type="submit" variant="primary" isDisabled={submitting} className="w-full">

@@ -6,15 +6,17 @@
     "node": ">=20"
   },
   "scripts": {
+    "predev:all": "node scripts/ensure-env.mjs && pnpm db:migrate:control",
     "build": "turbo run build",
     "dev": "turbo run dev",
-    "dev:all": "turbo run dev --filter=web --filter=mobile --parallel",
+    "dev:all": "pnpm predev:all && concurrently -n api,worker-provision,worker-migrate,web,mobile -c cyan,magenta,yellow,green,blue \"pnpm dev:api\" \"pnpm dev:worker:provision\" \"pnpm dev:worker:migrate\" \"pnpm dev:web\" \"pnpm dev:mobile\"",
     "dev:api": "pnpm --filter @neon-monorepo/api dev",
     "dev:web": "pnpm --filter web dev",
     "dev:mobile": "pnpm --filter mobile dev",
     "dev:mobile:clear": "pnpm --filter mobile dev -- --clear",
     "dev:worker:provision": "pnpm --filter @neon-monorepo/api worker:provision",
     "dev:worker:migrate": "pnpm --filter @neon-monorepo/api worker:migrate",
+    "db:migrate:control": "pnpm --filter @neon-monorepo/api db:migrate:control",
     "build:api": "pnpm --filter @neon-monorepo/api build",
     "lint": "turbo run lint",
     "format": "prettier --write \"**/*.{ts,tsx,js,jsx,json,md}\"",
@@ -22,7 +24,14 @@
     "clean": "turbo run clean"
   },
   "devDependencies": {
+    "concurrently": "^9.2.1",
     "prettier": "^3.4.2",
     "turbo": "^2.9.3"
+  },
+  "pnpm": {
+    "onlyBuiltDependencies": [
+      "esbuild",
+      "lightningcss"
+    ]
   }
 }

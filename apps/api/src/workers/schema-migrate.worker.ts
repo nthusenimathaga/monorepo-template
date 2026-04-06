@@ -3,6 +3,8 @@ import { neon } from '@neondatabase/serverless';
 import { drizzle } from 'drizzle-orm/neon-http';
 import { migrate } from 'drizzle-orm/neon-http/migrator';
 import { eq, ne } from 'drizzle-orm';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { env } from '../config/env.js';
 import { logger } from '../config/logger.js';
 import { controlDb } from '../db/control/client.js';
@@ -12,6 +14,9 @@ import { invalidateTenantDb } from '../db/tenant/client.js';
 import type { SchemaMigrateJobData } from '../queues/schema-migrate.queue.js';
 
 const MIGRATION_CONCURRENCY = 5;
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const tenantMigrationsFolder = path.resolve(__dirname, '../../drizzle/tenant');
 
 interface MigrateResult {
   tenantId: string;
@@ -25,7 +30,6 @@ async function migrateTenant(
   connStringIv: string,
   connStringTag: string,
   targetVersion: number,
-  projectId: string,
 ): Promise<MigrateResult> {
   try {
     // Decrypt connection string
@@ -34,7 +38,7 @@ async function migrateTenant(
     // Run drizzle migrations
     const tenantSql = neon(connString);
     const tenantDb = drizzle(tenantSql);
-    await migrate(tenantDb, { migrationsFolder: './drizzle/tenant' });
+    await migrate(tenantDb, { migrationsFolder: tenantMigrationsFolder });
 
     // Update schema version
     await controlDb
@@ -148,7 +152,6 @@ const worker = new Worker<SchemaMigrateJobData>(
             t.connStringIv,
             t.connStringTag,
             targetVersion,
-            t.neonProjectId || '',
           );
         }),
       );

@@ -13,7 +13,7 @@ export function AuthScreen() {
 
     if (status === 'loading') {
         return (
-            <main className="page-wrap grid min-h-screen place-items-center bg-[radial-gradient(circle_at_20%_20%,oklch(84%_0.07_55),transparent_45%),radial-gradient(circle_at_80%_0%,oklch(78%_0.09_30),transparent_35%),linear-gradient(180deg,oklch(98%_0.01_60),oklch(95%_0.015_45))] px-4 py-10">
+            <main className="page-wrap grid min-h-screen place-items-center bg-background px-4 py-10">
                 <p className="font-sans text-sm uppercase tracking-[0.2em] text-muted">Restoring session...</p>
             </main>
         );
@@ -21,7 +21,7 @@ export function AuthScreen() {
 
     if (status === 'authenticated' && user) {
         return (
-            <main className="page-wrap grid min-h-screen place-items-center bg-[radial-gradient(circle_at_20%_20%,oklch(84%_0.07_55),transparent_45%),radial-gradient(circle_at_80%_0%,oklch(78%_0.09_30),transparent_35%),linear-gradient(180deg,oklch(98%_0.01_60),oklch(95%_0.015_45))] px-4 py-10">
+            <main className="page-wrap grid min-h-screen place-items-center bg-background px-4 py-10">
                 <AuthCard title="Welcome back" subtitle="Authenticated session active">
                     <div className="space-y-5">
                         <p className="text-sm leading-7 text-foreground">
@@ -42,7 +42,7 @@ export function AuthScreen() {
     }
 
     return (
-        <main className="page-wrap grid min-h-screen place-items-center bg-[radial-gradient(circle_at_20%_20%,oklch(84%_0.07_55),transparent_45%),radial-gradient(circle_at_80%_0%,oklch(78%_0.09_30),transparent_35%),linear-gradient(180deg,oklch(98%_0.01_60),oklch(95%_0.015_45))] px-4 py-10">
+        <main className="page-wrap grid min-h-screen place-items-center bg-background px-4 py-10">
             <AuthCard title={mode === 'login' ? 'Sign in' : 'Create account'} subtitle="BMS control portal">
                 {mode === 'login' ? (
                     <LoginForm onSwitch={() => setMode('register')} />

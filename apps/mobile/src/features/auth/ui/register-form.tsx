@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { View, Text, TextInput } from 'react-native';
-import { Button } from 'heroui-native';
+import { View } from 'react-native';
+import { Button, FieldError, Input, Label, TextField } from 'heroui-native';
 import { ApiError } from '@neon-monorepo/api-client';
 import { useAuth } from '../model/use-auth';
 
@@ -31,43 +31,40 @@ export function RegisterForm({ onSwitch }: { onSwitch: () => void }) {
 
     return (
         <View className="gap-4">
-            <View className="gap-1">
-                <Text className="font-sans text-xs uppercase tracking-[2px] text-muted">Name</Text>
-                <TextInput
+            <TextField>
+                <Label className="font-sans text-xs uppercase tracking-[2px] text-muted">Name</Label>
+                <Input
                     value={name}
                     onChangeText={setName}
-                    className="h-11 border border-border bg-field-background px-3 text-field-foreground"
+                    className="h-11"
                     placeholder="Jane Doe"
-                    placeholderTextColor="rgb(146 146 146)"
                 />
-            </View>
+            </TextField>
 
-            <View className="gap-1">
-                <Text className="font-sans text-xs uppercase tracking-[2px] text-muted">Email</Text>
-                <TextInput
+            <TextField isRequired>
+                <Label className="font-sans text-xs uppercase tracking-[2px] text-muted">Email</Label>
+                <Input
                     autoCapitalize="none"
                     keyboardType="email-address"
                     value={email}
                     onChangeText={setEmail}
-                    className="h-11 border border-border bg-field-background px-3 text-field-foreground"
+                    className="h-11"
                     placeholder="you@company.com"
-                    placeholderTextColor="rgb(146 146 146)"
                 />
-            </View>
+            </TextField>
 
-            <View className="gap-1">
-                <Text className="font-sans text-xs uppercase tracking-[2px] text-muted">Password</Text>
-                <TextInput
+            <TextField isRequired>
+                <Label className="font-sans text-xs uppercase tracking-[2px] text-muted">Password</Label>
+                <Input
                     secureTextEntry
                     value={password}
                     onChangeText={setPassword}
-                    className="h-11 border border-border bg-field-background px-3 text-field-foreground"
+                    className="h-11"
                     placeholder="Minimum 8 characters"
-                    placeholderTextColor="rgb(146 146 146)"
                 />
-            </View>
+            </TextField>
 
-            {error ? <Text className="text-sm text-danger">{error}</Text> : null}
+            {error ? <FieldError>{error}</FieldError> : null}
 
             <Button variant="primary" onPress={() => void submit()} isDisabled={submitting}>
                 <Button.Label>{submitting ? 'Creating account...' : 'Create account'}</Button.Label>

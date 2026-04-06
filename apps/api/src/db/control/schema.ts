@@ -45,7 +45,8 @@ export const tenantProjects = pgTable('tenant_projects', {
   id: uuid('id').defaultRandom().primaryKey(),
   tenantId: uuid('tenant_id')
     .notNull()
-    .references(() => tenants.id),
+    .references(() => tenants.id)
+    .unique(),
   neonProjectId: text('neon_project_id').unique(),
   encryptedConnString: text('encrypted_conn_string'),
   connStringIv: text('conn_string_iv'),

@@ -18,7 +18,7 @@
   /* Theme Colors (Light Mode) */
   --accent: oklch(69.28% 0.1833 49.95);
   --accent-foreground: oklch(99.11% 0 0);
-  --background: oklch(97.02% 0.0015 49.95);
+  --background: #F5F5F6;
   --border: oklch(90.00% 0.0015 49.95);
   --danger: oklch(65.32% 0.2335 1.27);
   --danger-foreground: oklch(99.11% 0 0);
@@ -62,7 +62,7 @@
   /* Theme Colors (Dark Mode) */
   --accent: oklch(69.28% 0.1833 49.95);
   --accent-foreground: oklch(99.11% 0 0);
-  --background: oklch(12.00% 0.0015 49.95);
+  --background: #F5F5F6;
   --border: oklch(28.00% 0.0015 49.95);
   --danger: oklch(59.40% 0.1973 0.16);
   --danger-foreground: oklch(99.11% 0 0);
@@ -94,6 +94,12 @@
 
 body {
   font-family: var(--font-sans);
+  background: var(--background);
+}
+
+html,
+body {
+  min-height: 100%;
 }
 
 h1,
@@ -112,10 +118,4 @@ pre,
 samp,
 .font-mono {
   font-family: var(--font-mono);
-}
-
-*,
-*::before,
-*::after {
-  border-radius: 0 !important;
 }
