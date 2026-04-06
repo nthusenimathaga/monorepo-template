@@ -1,0 +1,121 @@
+@import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Montserrat:wght@600;700;800&display=swap");
+@import "tailwindcss";
+@import "@heroui/styles";
+@plugin "@tailwindcss/typography";
+
+/*
+ * HeroUI Theme Customization
+ * Add this to your global.css after importing @heroui/styles
+ * Only includes base variables from variables.css
+ * @see https://heroui.com/docs/react/getting-started/theming
+ */
+
+:root,
+.light,
+.default,
+[data-theme="light"],
+[data-theme="default"] {
+  /* Theme Colors (Light Mode) */
+  --accent: oklch(69.28% 0.1833 49.95);
+  --accent-foreground: oklch(99.11% 0 0);
+  --background: oklch(97.02% 0.0015 49.95);
+  --border: oklch(90.00% 0.0015 49.95);
+  --danger: oklch(65.32% 0.2335 1.27);
+  --danger-foreground: oklch(99.11% 0 0);
+  --default: oklch(94.00% 0.0015 49.95);
+  --default-foreground: oklch(21.03% 0.0059 49.95);
+  --field-background: oklch(100.00% 0.0008 49.95);
+  --field-foreground: oklch(21.03% 0.0015 49.95);
+  --field-placeholder: oklch(55.17% 0.0030 49.95);
+  --focus: oklch(69.28% 0.1833 49.95);
+  --foreground: oklch(21.03% 0.0015 49.95);
+  --muted: oklch(55.17% 0.0030 49.95);
+  --overlay: oklch(100.00% 0.0004 49.95);
+  --overlay-foreground: oklch(21.03% 0.0015 49.95);
+  --scrollbar: oklch(87.10% 0.0015 49.95);
+  --segment: oklch(100.00% 0.0015 49.95);
+  --segment-foreground: oklch(21.03% 0.0015 49.95);
+  --separator: oklch(92.00% 0.0015 49.95);
+  --success: oklch(73.29% 0.1941 126.34);
+  --success-foreground: oklch(21.03% 0.0059 126.34);
+  --surface: oklch(100.00% 0.0008 49.95);
+  --surface-foreground: oklch(21.03% 0.0015 49.95);
+  --surface-secondary: oklch(95.24% 0.0012 49.95);
+  --surface-secondary-foreground: oklch(21.03% 0.0015 49.95);
+  --surface-tertiary: oklch(93.73% 0.0012 49.95);
+  --surface-tertiary-foreground: oklch(21.03% 0.0015 49.95);
+  --warning: oklch(78.19% 0.1590 47.86);
+  --warning-foreground: oklch(21.03% 0.0059 47.86);
+
+  /* Border Radius */
+  --radius: 0;
+  --field-radius: 0;
+
+  /* Font Family */
+  /* Make sure to load Inter font in your app */
+  --font-sans: var(--font-inter);
+}
+
+.dark,
+[data-theme="dark"] {
+  color-scheme: dark;
+  /* Theme Colors (Dark Mode) */
+  --accent: oklch(69.28% 0.1833 49.95);
+  --accent-foreground: oklch(99.11% 0 0);
+  --background: oklch(12.00% 0.0015 49.95);
+  --border: oklch(28.00% 0.0015 49.95);
+  --danger: oklch(59.40% 0.1973 0.16);
+  --danger-foreground: oklch(99.11% 0 0);
+  --default: oklch(27.40% 0.0015 49.95);
+  --default-foreground: oklch(99.11% 0 0);
+  --field-background: oklch(21.03% 0.0030 49.95);
+  --field-foreground: oklch(99.11% 0.0015 49.95);
+  --field-placeholder: oklch(70.50% 0.0030 49.95);
+  --focus: oklch(69.28% 0.1833 49.95);
+  --foreground: oklch(99.11% 0.0015 49.95);
+  --muted: oklch(70.50% 0.0030 49.95);
+  --overlay: oklch(21.03% 0.0030 49.95);
+  --overlay-foreground: oklch(99.11% 0.0015 49.95);
+  --scrollbar: oklch(70.50% 0.0015 49.95);
+  --segment: oklch(39.64% 0.0015 49.95);
+  --segment-foreground: oklch(99.11% 0.0015 49.95);
+  --separator: oklch(25.00% 0.0015 49.95);
+  --success: oklch(73.29% 0.1941 126.34);
+  --success-foreground: oklch(21.03% 0.0059 126.34);
+  --surface: oklch(21.03% 0.0030 49.95);
+  --surface-foreground: oklch(99.11% 0.0015 49.95);
+  --surface-secondary: oklch(25.70% 0.0023 49.95);
+  --surface-secondary-foreground: oklch(99.11% 0.0015 49.95);
+  --surface-tertiary: oklch(27.21% 0.0023 49.95);
+  --surface-tertiary-foreground: oklch(99.11% 0.0015 49.95);
+  --warning: oklch(82.03% 0.1392 51.87);
+  --warning-foreground: oklch(21.03% 0.0059 51.87);
+}
+
+body {
+  font-family: var(--font-sans);
+}
+
+h1,
+h2,
+h3,
+h4,
+h5,
+h6,
+.font-heading {
+  font-family: var(--font-heading);
+}
+
+code,
+kbd,
+pre,
+samp,
+.font-mono {
+  font-family: var(--font-mono);
+}
+
+*,
+*::before,
+*::after {
+  border-radius: 0 !important;
+}

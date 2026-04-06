@@ -1,0 +1,56 @@
+import dotenv from 'dotenv';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+
+// Load .env from monorepo root (two levels up from apps/api)
+dotenv.config({ path: path.resolve(__dirname, '../../../../.env') });
+
+function requireEnv(key: string): string {
+  const value = process.env[key];
+  if (!value) {
+    throw new Error(`Missing required environment variable: ${key}`);
+  }
+  return value;
+}
+
+export const env = {
+  appName: process.env['APP_NAME'] || 'neon-monorepo',
+  port: parseInt(process.env['PORT'] || '4000', 10),
+  nodeEnv: process.env['NODE_ENV'] || 'development',
+
+  redis: {
+    host: process.env['REDIS_HOST'] || 'localhost',
+    port: parseInt(process.env['REDIS_PORT'] || '6379', 10),
+    password: process.env['REDIS_PASSWORD'] || undefined,
+    db: parseInt(process.env['REDIS_DB'] || '0', 10),
+  },
+
+  neon: {
+    apiKey: process.env['NEON_API_KEY'] || '',
+    controlDbUrl: process.env['CONTROL_DB_URL'] || '',
+  },
+
+  encryption: {
+    tenantConnKey: process.env['TENANT_CONN_ENCRYPTION_KEY'] || '',
+  },
+
+  auth: {
+    jwtAccessSecret: process.env['JWT_ACCESS_SECRET'] || '',
+    jwtAccessExpiry: process.env['JWT_ACCESS_EXPIRY'] || '15m',
+    jwtRefreshExpiry: process.env['JWT_REFRESH_EXPIRY'] || '30d',
+  },
+} as const;
+
+export type Env = typeof env;
+
+/**
+ * Call once at process startup. Throws if any security-critical env var is missing.
+ */
+export function validateEnv(): void {
+  requireEnv('JWT_ACCESS_SECRET');
+  requireEnv('TENANT_CONN_ENCRYPTION_KEY');
+  requireEnv('CONTROL_DB_URL');
+}

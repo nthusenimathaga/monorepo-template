@@ -1,0 +1,93 @@
+import express from 'express';
+import cors from 'cors';
+import helmet from 'helmet';
+import pinoHttp from 'pino-http';
+import { rateLimit } from 'express-rate-limit';
+import { logger } from './config/logger.js';
+import { healthRouter } from './routes/health.js';
+import { authRouter } from './routes/auth.js';
+import { tenantsRouter } from './routes/tenants.js';
+import { authMiddleware } from './middleware/auth.middleware.js';
+import { tenantMiddleware } from './middleware/tenant.middleware.js';
+import type { Request, Response, NextFunction } from 'express';
+
+export function createApp(): express.Express {
+  const app = express();
+
+  // Security
+  app.use(helmet());
+  app.use(
+    cors({
+      origin: 'http://localhost:3000',
+    }),
+  );
+
+  // Body parsing
+  app.use(express.json());
+
+  // Rate limiters
+  const authLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000, // 15 minutes
+    limit: 10,
+    standardHeaders: 'draft-7',
+    legacyHeaders: false,
+    message: { error: 'Too many requests, please try again later' },
+  });
+
+  const apiLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    limit: 200,
+    standardHeaders: 'draft-7',
+    legacyHeaders: false,
+    message: { error: 'Too many requests, please try again later' },
+  });
+
+  // HTTP logging
+  app.use(
+    pinoHttp({
+      logger,
+      customLogLevel(_req, res, err) {
+        if (err || (res.statusCode >= 500 && res.statusCode < 600)) {
+          return 'error';
+        }
+        if (res.statusCode >= 400 && res.statusCode < 500) {
+          return 'warn';
+        }
+        return 'info';
+      },
+      customSuccessMessage(_req, res) {
+        return `${res.statusCode} ${res.statusMessage}`;
+      },
+      customErrorMessage(_req, res) {
+        return `${res.statusCode} ${res.statusMessage}`;
+      },
+    }),
+  );
+
+  // --- Routes ---
+
+  // Health check
+  app.use('/health', healthRouter);
+
+  // Auth routes
+  app.use('/auth', authLimiter, authRouter);
+
+  // Tenant management routes (auth required; individual routes add tenantMiddleware where needed)
+  app.use('/tenants', apiLimiter, authMiddleware, tenantsRouter);
+
+  // Tenant-scoped API routes (requires active tenant)
+  app.use('/api', apiLimiter, authMiddleware, tenantMiddleware);
+
+  // 404 handler
+  app.use((_req: Request, res: Response) => {
+    res.status(404).json({ error: 'Not Found' });
+  });
+
+  // Global error handler
+  app.use((err: Error, _req: Request, res: Response, _next: NextFunction) => {
+    logger.error({ err }, 'Unhandled error');
+    res.status(500).json({ error: 'Internal Server Error' });
+  });
+
+  return app;
+}
