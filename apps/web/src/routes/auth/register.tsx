@@ -26,7 +26,7 @@ function RegisterPage() {
         <main className="page-wrap grid min-h-screen place-items-center bg-background px-4 py-10">
             <AuthCard title="Create account" subtitle="BMS control portal">
                 <div className="space-y-4">
-                    <RegisterForm onSwitch={() => navigate({ to: '/auth/login' })} />
+                    <RegisterForm />
                     <Button variant="ghost" className="w-full" onPress={() => void navigate({ to: '/auth/login' })}>
                         Already have access? Login
                     </Button>

@@ -33,7 +33,7 @@ export default function RegisterPage() {
                         </Card.Description>
 
                         <View className="mt-6">
-                            <RegisterForm onSwitch={() => router.replace('/login')} />
+                            <RegisterForm />
                         </View>
                     </Card.Body>
                 </Card>

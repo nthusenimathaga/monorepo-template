@@ -15,6 +15,7 @@ import { logger } from '../config/logger.js';
 import { ensureSlugSeed } from '../utils/slug.js';
 import { addTenantProvisionJob } from '../queues/tenant-provision.queue.js';
 import { resolveTenantContext } from '../services/auth-context.service.js';
+import type { TenantContext } from '../services/auth-context.service.js';
 import { parseBody, registerSchema, loginSchema, refreshSchema } from '../validation/auth.schemas.js';
 import crypto from 'node:crypto';
 
@@ -50,24 +51,45 @@ router.post('/register', async (req, res) => {
     const normalizedEmail = email.toLowerCase().trim();
 
     // Check if user already exists — use a generic error to prevent email enumeration
-    const existing = await controlDb.query.users.findFirst({
-      where: eq(users.email, normalizedEmail),
-    });
+    try {
+      const existing = await controlDb.query.users.findFirst({
+        where: eq(users.email, normalizedEmail),
+      });
 
-    if (existing) {
-      res.status(409).json({ error: 'Unable to register with the provided details' });
-      return;
+      if (existing) {
+        res.status(409).json({ error: 'Unable to register with the provided details' });
+        return;
+      }
+    } catch (dbErr) {
+      logger.error({ err: dbErr }, 'Failed to check existing user');
+      throw dbErr;
     }
 
-    const passwordHash = await hashPassword(password);
+    let passwordHash: string;
+    try {
+      passwordHash = await hashPassword(password);
+    } catch (hashErr) {
+      logger.error({ err: hashErr }, 'Failed to hash password');
+      throw hashErr;
+    }
 
     const normalizedName = name?.trim() || normalizedEmail.split('@')[0] || 'User';
     const tenantName = `${normalizedName} organisation`;
     const externalOrgId = `org_${crypto.randomUUID()}`;
-    const tenantSlug = await getUniqueTenantSlug(tenantName);
 
-    const { createdUser, createdTenant } = await controlDb.transaction(async (tx) => {
-      const [txUser] = await tx
+    let tenantSlug: string;
+    try {
+      tenantSlug = await getUniqueTenantSlug(tenantName);
+    } catch (slugErr) {
+      logger.error({ err: slugErr }, 'Failed to generate tenant slug');
+      throw slugErr;
+    }
+
+    let createdUser: { id: string; email: string; name: string | null; lastActiveTenantId: string | null; createdAt: Date };
+    let createdTenant: { id: string; externalOrgId: string | null; name: string; slug: string; region: string | null };
+    try {
+      // Insert user first
+      const [txUser] = await controlDb
         .insert(users)
         .values({
           email: normalizedEmail,
@@ -82,7 +104,12 @@ router.post('/register', async (req, res) => {
           createdAt: users.createdAt,
         });
 
-      const [txTenant] = await tx
+      if (!txUser) {
+        throw new Error('Failed to create user - no result returned');
+      }
+
+      // Insert tenant
+      const [txTenant] = await controlDb
         .insert(tenants)
         .values({
           externalOrgId,
@@ -98,22 +125,29 @@ router.post('/register', async (req, res) => {
           region: tenants.region,
         });
 
-      await tx.insert(userTenants).values({
-        userId: txUser!.id,
-        tenantId: txTenant!.id,
+      if (!txTenant) {
+        throw new Error('Failed to create tenant - no result returned');
+      }
+
+      // Link user to tenant
+      await controlDb.insert(userTenants).values({
+        userId: txUser.id,
+        tenantId: txTenant.id,
         role: 'owner',
       });
 
-      await tx
+      // Update user with active tenant
+      await controlDb
         .update(users)
-        .set({ lastActiveTenantId: txTenant!.id, updatedAt: new Date() })
-        .where(eq(users.id, txUser!.id));
+        .set({ lastActiveTenantId: txTenant.id, updatedAt: new Date() })
+        .where(eq(users.id, txUser.id));
 
-      return {
-        createdUser: txUser!,
-        createdTenant: txTenant!,
-      };
-    });
+      createdUser = txUser;
+      createdTenant = txTenant;
+    } catch (txErr) {
+      logger.error({ err: txErr }, 'Failed to create user/tenant/relationship in database');
+      throw txErr;
+    }
 
     try {
       const job = await addTenantProvisionJob({
@@ -134,13 +168,13 @@ router.post('/register', async (req, res) => {
         'Failed to enqueue tenant provisioning from register flow',
       );
 
-      await controlDb.transaction(async (tx) => {
-        await tx
+      try {
+        await controlDb
           .update(tenants)
           .set({ status: 'migration_pending', updatedAt: new Date() })
           .where(eq(tenants.id, createdTenant!.id));
 
-        await tx.insert(tenantEvents).values({
+        await controlDb.insert(tenantEvents).values({
           tenantId: createdTenant!.id,
           event: 'provision_queue_failed',
           metadata: JSON.stringify({
@@ -148,30 +182,52 @@ router.post('/register', async (req, res) => {
             reason: queueErr instanceof Error ? queueErr.message : String(queueErr),
           }),
         });
-      });
+      } catch (updateErr) {
+        logger.error(
+          { err: updateErr, tenantId: createdTenant!.id },
+          'Failed to update tenant status after queue failure',
+        );
+      }
     }
 
-    const tenantContext = await resolveTenantContext(createdUser!.id);
+    let tenantContext: TenantContext | null;
+    try {
+      tenantContext = await resolveTenantContext(createdUser!.id);
+    } catch (contextErr) {
+      logger.error({ err: contextErr }, 'Failed to resolve tenant context');
+      throw contextErr;
+    }
 
-    const accessToken = generateAccessToken({
-      userId: createdUser!.id,
-      email: createdUser!.email,
-      tenantId: tenantContext?.tenantId || null,
-      tenantExternalOrgId: tenantContext?.externalOrgId || null,
-      tenantRole: tenantContext?.role || null,
-      permissions: tenantContext?.permissions || [],
-    });
+    let accessToken: string;
+    try {
+      accessToken = generateAccessToken({
+        userId: createdUser!.id,
+        email: createdUser!.email,
+        tenantId: tenantContext?.tenantId || null,
+        tenantExternalOrgId: tenantContext?.externalOrgId || null,
+        tenantRole: tenantContext?.role || null,
+        permissions: tenantContext?.permissions || [],
+      });
+    } catch (tokenErr) {
+      logger.error({ err: tokenErr }, 'Failed to generate access token');
+      throw tokenErr;
+    }
 
     const refreshToken = generateRefreshToken();
     const refreshTokenHashed = hashRefreshToken(refreshToken);
 
-    await controlDb.insert(sessions).values({
-      userId: createdUser!.id,
-      refreshTokenHash: refreshTokenHashed,
-      expiresAt: parseRefreshExpiry(),
-      userAgent: req.headers['user-agent'] || null,
-      ipAddress: req.ip || null,
-    });
+    try {
+      await controlDb.insert(sessions).values({
+        userId: createdUser!.id,
+        refreshTokenHash: refreshTokenHashed,
+        expiresAt: parseRefreshExpiry(),
+        userAgent: req.headers['user-agent'] || null,
+        ipAddress: req.ip || null,
+      });
+    } catch (sessionErr) {
+      logger.error({ err: sessionErr }, 'Failed to create session');
+      throw sessionErr;
+    }
 
     logger.info({ userId: createdUser!.id, tenantId: createdTenant!.id }, 'User registered');
 

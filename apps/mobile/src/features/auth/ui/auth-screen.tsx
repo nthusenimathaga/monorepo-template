@@ -62,7 +62,7 @@ export function AuthScreen() {
                             {mode === 'login' ? (
                                 <LoginForm onSwitch={() => setMode('register')} />
                             ) : (
-                                <RegisterForm onSwitch={() => setMode('login')} />
+                                <RegisterForm />
                             )}
                         </View>
                     </Card.Body>

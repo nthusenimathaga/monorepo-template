@@ -1,0 +1,83 @@
+import type { LoginInput, RegisterInput } from './types';
+
+export const MIN_REGISTER_PASSWORD_LENGTH = 8;
+
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+export interface AuthFormErrors {
+    name?: string;
+    email?: string;
+    password?: string;
+    terms?: string;
+}
+
+export interface LoginFormValues {
+    email: string;
+    password: string;
+}
+
+export interface RegisterFormValues extends LoginFormValues {
+    name: string;
+    agreedToTerms: boolean;
+}
+
+export function hasAuthFormErrors(errors: AuthFormErrors) {
+    return Object.values(errors).some(Boolean);
+}
+
+export function validateLoginForm(values: LoginFormValues): AuthFormErrors {
+    const errors: AuthFormErrors = {};
+    const email = values.email.trim();
+
+    if (!email) {
+        errors.email = 'Email is required.';
+    } else if (!EMAIL_PATTERN.test(email)) {
+        errors.email = 'Enter a valid email address.';
+    }
+
+    if (!values.password) {
+        errors.password = 'Password is required.';
+    }
+
+    return errors;
+}
+
+export function validateRegisterForm(values: RegisterFormValues): AuthFormErrors {
+    const errors = validateLoginForm(values);
+    const name = values.name.trim();
+
+    if (name && name.length < 2) {
+        errors.name = 'Name must be at least 2 characters.';
+    } else if (name.length > 80) {
+        errors.name = 'Name must be 80 characters or fewer.';
+    }
+
+    if (!values.password) {
+        errors.password = 'Password is required.';
+    } else if (values.password.length < MIN_REGISTER_PASSWORD_LENGTH) {
+        errors.password = `Password must be at least ${MIN_REGISTER_PASSWORD_LENGTH} characters.`;
+    }
+
+    if (!values.agreedToTerms) {
+        errors.terms = 'You must accept the terms to continue.';
+    }
+
+    return errors;
+}
+
+export function normalizeLoginInput(values: LoginFormValues): LoginInput {
+    return {
+        email: values.email.trim(),
+        password: values.password,
+    };
+}
+
+export function normalizeRegisterInput(values: RegisterFormValues): RegisterInput {
+    const name = values.name.trim();
+
+    return {
+        email: values.email.trim(),
+        password: values.password,
+        name: name || undefined,
+    };
+}

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { View } from 'react-native';
 import { Button, FieldError, Input, Label, TextField } from 'heroui-native';
-import { ApiError } from '@neon-monorepo/api-client';
+import { ApiError, hasAuthFormErrors, normalizeLoginInput, validateLoginForm } from '@neon-monorepo/api-client';
 import { useAuth } from '../model/use-auth';
 
 export function LoginForm({ onSwitch }: { onSwitch: () => void }) {
@@ -10,13 +10,24 @@ export function LoginForm({ onSwitch }: { onSwitch: () => void }) {
     const [password, setPassword] = useState('');
     const [error, setError] = useState<string | null>(null);
     const [submitting, setSubmitting] = useState(false);
+    const [touched, setTouched] = useState({ email: false, password: false });
+
+    const validationErrors = validateLoginForm({ email, password });
+    const showEmailError = touched.email && validationErrors.email;
+    const showPasswordError = touched.password && validationErrors.password;
 
     const submit = async () => {
         setError(null);
+        setTouched({ email: true, password: true });
+
+        if (hasAuthFormErrors(validationErrors)) {
+            return;
+        }
+
         setSubmitting(true);
 
         try {
-            await login({ email, password });
+            await login(normalizeLoginInput({ email, password }));
         } catch (err) {
             if (err instanceof ApiError) {
                 setError(err.message);
@@ -30,27 +41,40 @@ export function LoginForm({ onSwitch }: { onSwitch: () => void }) {
 
     return (
         <View className="gap-4">
-            <TextField isRequired>
+            <TextField isRequired isInvalid={Boolean(showEmailError)}>
                 <Label className="font-sans text-xs uppercase tracking-[2px] text-muted">Email</Label>
                 <Input
                     autoCapitalize="none"
+                    autoCorrect={false}
+                    autoComplete="email"
                     keyboardType="email-address"
                     value={email}
-                    onChangeText={setEmail}
+                    onBlur={() => setTouched((current) => ({ ...current, email: true }))}
+                    onChangeText={(value) => {
+                        setEmail(value);
+                        setError(null);
+                    }}
                     className="h-11"
                     placeholder="you@company.com"
                 />
+                {showEmailError ? <FieldError>{validationErrors.email}</FieldError> : null}
             </TextField>
 
-            <TextField isRequired>
+            <TextField isRequired isInvalid={Boolean(showPasswordError)}>
                 <Label className="font-sans text-xs uppercase tracking-[2px] text-muted">Password</Label>
                 <Input
                     secureTextEntry
                     value={password}
-                    onChangeText={setPassword}
+                    autoComplete="password"
+                    onBlur={() => setTouched((current) => ({ ...current, password: true }))}
+                    onChangeText={(value) => {
+                        setPassword(value);
+                        setError(null);
+                    }}
                     className="h-11"
                     placeholder="********"
                 />
+                {showPasswordError ? <FieldError>{validationErrors.password}</FieldError> : null}
             </TextField>
 
             {error ? <FieldError>{error}</FieldError> : null}
@@ -59,7 +83,7 @@ export function LoginForm({ onSwitch }: { onSwitch: () => void }) {
                 <Button.Label>{submitting ? 'Signing in...' : 'Sign in'}</Button.Label>
             </Button>
 
-            <Button variant="outline" onPress={onSwitch}>
+            <Button variant="ghost" onPress={onSwitch}>
                 <Button.Label>Need an account? Register</Button.Label>
             </Button>
         </View>
