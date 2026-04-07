@@ -3,6 +3,7 @@ import { HeroUINativeProvider } from "heroui-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { AuthProvider } from "../features/auth";
+import "../global.css";
 
 export default function Layout() {
   return (

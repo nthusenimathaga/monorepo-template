@@ -36,12 +36,6 @@
 			--surface-tertiary-foreground: oklch(21.03% 0.0015 49.95);
 			--warning: oklch(78.19% 0.1590 47.86);
 			--warning-foreground: oklch(21.03% 0.0059 47.86);
-
-			/* colorKit-safe values used by Button outline/ghost feedback */
-			--default-hover: #e6e6e6;
-			--accent-hover: #cc5f00;
-			--danger-hover: #c93e31;
-			--danger-soft-hover: rgba(226, 74, 59, 0.22);
 		}
 
 		@variant dark {
@@ -74,12 +68,6 @@
 			--surface-tertiary-foreground: oklch(99.11% 0.0015 49.95);
 			--warning: oklch(82.03% 0.1392 51.87);
 			--warning-foreground: oklch(21.03% 0.0059 51.87);
-
-			/* colorKit-safe values used by Button outline/ghost feedback */
-			--default-hover: #4a4a4a;
-			--accent-hover: #cc5f00;
-			--danger-hover: #c93e31;
-			--danger-soft-hover: rgba(226, 74, 59, 0.22);
 		}
 	}
 }
@@ -88,4 +76,14 @@
 	--radius: 0;
 	--field-radius: 0;
 	--font-sans: var(--font-inter);
+}
+
+@theme static {
+	/* Hover colors are used by heroui-native Button via useCSSVariable.
+	   They must be in @theme static (not @variant) to be resolvable at runtime.
+	   Concrete hex values are required because colorKit cannot parse color-mix(). */
+	--color-default-hover: #e6e6e6;
+	--color-accent-hover: #cc5f00;
+	--color-danger-hover: #c93e31;
+	--color-danger-soft-hover: rgba(226, 74, 59, 0.22);
 }

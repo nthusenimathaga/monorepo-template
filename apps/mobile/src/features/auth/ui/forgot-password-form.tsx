@@ -3,7 +3,7 @@ import { View } from 'react-native';
 import { Alert, Button, FieldError, Input, Label, TextField } from 'heroui-native';
 import { normalizeForgotPasswordInput, validateForgotPasswordForm } from '../../../lib/api/auth/validation';
 import { getApiErrorMessage, logApiError } from '../../../lib/api/core/errors';
-import { apiClient } from '../../../lib/api/core/client';
+import { apiClient } from '../../../lib/api/client';
 
 export function ForgotPasswordForm({ onBackToLogin }: { onBackToLogin: () => void }) {
     const [email, setEmail] = useState('');

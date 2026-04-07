@@ -7,7 +7,7 @@ import {
     validateResetPasswordForm,
 } from '../../../lib/api/auth/validation';
 import { getApiErrorMessage, logApiError } from '../../../lib/api/core/errors';
-import { apiClient } from '../../../lib/api/core/client';
+import { apiClient } from '../../../lib/api/client';
 
 export function ResetPasswordForm({ initialToken, onBackToLogin }: { initialToken?: string; onBackToLogin: () => void }) {
     const [token, setToken] = useState(initialToken || '');
