@@ -26,6 +26,10 @@ export const userTenantRoleEnum = pgEnum('user_tenant_role', [
   'member',
 ]);
 
+export const emailTemplateScopeEnum = pgEnum('email_template_scope', ['system']);
+
+export const smsTemplateScopeEnum = pgEnum('sms_template_scope', ['system']);
+
 // --- Tenants ---
 
 export const tenants = pgTable('tenants', {
@@ -112,5 +116,53 @@ export const userTenants = pgTable(
   },
   (table) => ({
     userTenantUnique: uniqueIndex('user_tenant_unique_idx').on(table.userId, table.tenantId),
+  }),
+);
+
+// --- System Email Templates ---
+
+export const emailTemplates = pgTable(
+  'email_templates',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    scope: emailTemplateScopeEnum('scope').notNull().default('system'),
+    templateKey: text('template_key').notNull(),
+    locale: text('locale').notNull().default('en'),
+    subject: text('subject').notNull(),
+    body: text('body').notNull(),
+    signature: text('signature').notNull(),
+    buttonEnabled: boolean('button_enabled').notNull().default(false),
+    buttonText: text('button_text').notNull().default('View details'),
+    isActive: boolean('is_active').notNull().default(true),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => ({
+    templateLookupUnique: uniqueIndex('control_email_templates_key_locale_uidx').on(
+      table.templateKey,
+      table.locale,
+    ),
+  }),
+);
+
+// --- System SMS Templates ---
+
+export const smsTemplates = pgTable(
+  'sms_templates',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    scope: smsTemplateScopeEnum('scope').notNull().default('system'),
+    templateKey: text('template_key').notNull(),
+    locale: text('locale').notNull().default('en'),
+    body: text('body').notNull(),
+    isActive: boolean('is_active').notNull().default(true),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => ({
+    templateLookupUnique: uniqueIndex('control_sms_templates_key_locale_uidx').on(
+      table.templateKey,
+      table.locale,
+    ),
   }),
 );

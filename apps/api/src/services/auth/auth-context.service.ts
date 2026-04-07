@@ -1,7 +1,7 @@
 import { and, eq } from 'drizzle-orm';
-import { controlDb } from '../db/control/client.js';
-import { tenants, userTenants, users } from '../db/control/schema.js';
-import type { userTenantRoleEnum } from '../db/control/schema.js';
+import { controlDb } from '../../db/control/client.js';
+import { tenants, userTenants, users } from '../../db/control/schema.js';
+import type { userTenantRoleEnum } from '../../db/control/schema.js';
 
 export type TenantRole = (typeof userTenantRoleEnum.enumValues)[number];
 

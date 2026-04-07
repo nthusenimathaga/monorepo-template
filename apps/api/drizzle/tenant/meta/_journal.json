@@ -8,6 +8,20 @@
       "when": 1775463931331,
       "tag": "0000_many_hellcat",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1775543407004,
+      "tag": "0001_loving_doctor_faustus",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1775544897207,
+      "tag": "0002_mature_winter_soldier",
+      "breakpoints": true
     }
   ]
 }

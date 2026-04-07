@@ -9,7 +9,7 @@ import { env } from '../config/env.js';
 import { logger } from '../config/logger.js';
 import { controlDb } from '../db/control/client.js';
 import { tenants, tenantProjects, tenantEvents } from '../db/control/schema.js';
-import { createTenantProject } from '../services/neon.service.js';
+import { createTenantProject } from '../services/tenant/neon.service.js';
 import { encrypt } from '../utils/encryption.js';
 import type { TenantProvisionJobData } from '../queues/tenant-provision.queue.js';
 

@@ -21,7 +21,11 @@
     "worker:provision": "tsx src/workers/tenant-provision.worker.ts",
     "worker:provision:prod": "node dist/workers/tenant-provision.worker.js",
     "worker:migrate": "tsx src/workers/schema-migrate.worker.ts",
-    "worker:migrate:prod": "node dist/workers/schema-migrate.worker.js"
+    "worker:migrate:prod": "node dist/workers/schema-migrate.worker.js",
+    "worker:email": "tsx src/workers/email.worker.ts",
+    "worker:email:prod": "node dist/workers/email.worker.js",
+    "worker:sms": "tsx src/workers/sms.worker.ts",
+    "worker:sms:prod": "node dist/workers/sms.worker.js"
   },
   "dependencies": {
     "@neondatabase/api-client": "^1.10.0",

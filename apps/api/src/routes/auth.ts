@@ -13,10 +13,13 @@ import {
 } from '../utils/tokens.js';
 import { authMiddleware } from '../middleware/auth.middleware.js';
 import { logger } from '../config/logger.js';
+import { env } from '../config/env.js';
 import { ensureSlugSeed } from '../utils/slug.js';
 import { addTenantProvisionJob } from '../queues/tenant-provision.queue.js';
-import { resolveTenantContext } from '../services/auth-context.service.js';
-import type { TenantContext } from '../services/auth-context.service.js';
+import { addEmailSendJob } from '../queues/email.queue.js';
+import { addSmsSendJob } from '../queues/sms.queue.js';
+import { resolveTenantContext } from '../services/auth/auth-context.service.js';
+import type { TenantContext } from '../services/auth/auth-context.service.js';
 import { parseBody, registerSchema, loginSchema, refreshSchema } from '../validation/auth.schemas.js';
 import crypto from 'node:crypto';
 
@@ -245,6 +248,24 @@ router.post('/register', async (req, res) => {
     }
 
     logger.info({ userId: createdUser!.id, tenantId: createdTenant!.id }, 'User registered');
+
+    try {
+      await addEmailSendJob({
+        to: createdUser!.email,
+        templateKey: 'welcome_email',
+        tenantId: createdTenant!.id,
+        variables: {
+          recipient_name: createdUser!.name || normalizedName,
+          tenant_name: createdTenant!.name,
+          action_url: `${env.appUrl}/dashboard`,
+        },
+      });
+    } catch (emailQueueErr) {
+      logger.error(
+        { err: emailQueueErr, userId: createdUser!.id, tenantId: createdTenant!.id },
+        'Failed to enqueue welcome email',
+      );
+    }
 
     res.status(201).json({
       accessToken,

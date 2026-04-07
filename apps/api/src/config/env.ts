@@ -18,6 +18,7 @@ function requireEnv(key: string): string {
 
 export const env = {
   appName: process.env['APP_NAME'] || 'neon-monorepo',
+  appUrl: process.env['APP_URL'] || 'http://localhost:3000',
   port: parseInt(process.env['PORT'] || '4000', 10),
   nodeEnv: process.env['NODE_ENV'] || 'development',
 
@@ -42,6 +43,18 @@ export const env = {
     jwtAccessExpiry: process.env['JWT_ACCESS_EXPIRY'] || '15m',
     jwtRefreshExpiry: process.env['JWT_REFRESH_EXPIRY'] || '30d',
   },
+
+  email: {
+    resendApiKey: process.env['RESEND_API_KEY'] || '',
+    from: process.env['RESEND_FROM_EMAIL'] || '',
+    replyTo: process.env['RESEND_REPLY_TO_EMAIL'] || undefined,
+  },
+
+  sms: {
+    bulksmsTokenId: process.env['BULKSMS_TOKEN_ID'] || '',
+    bulksmsTokenSecret: process.env['BULKSMS_TOKEN_SECRET'] || '',
+    from: process.env['BULKSMS_FROM_NUMBER'] || '',
+  },
 } as const;
 
 export type Env = typeof env;
@@ -53,4 +66,9 @@ export function validateEnv(): void {
   requireEnv('JWT_ACCESS_SECRET');
   requireEnv('TENANT_CONN_ENCRYPTION_KEY');
   requireEnv('CONTROL_DB_URL');
+  requireEnv('RESEND_API_KEY');
+  requireEnv('RESEND_FROM_EMAIL');
+  requireEnv('BULKSMS_TOKEN_ID');
+  requireEnv('BULKSMS_TOKEN_SECRET');
+  requireEnv('BULKSMS_FROM_NUMBER');
 }

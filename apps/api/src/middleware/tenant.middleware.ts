@@ -4,7 +4,7 @@ import { controlDb } from '../db/control/client.js';
 import { tenants, tenantProjects, userTenants } from '../db/control/schema.js';
 import { decrypt } from '../utils/encryption.js';
 import { getTenantDb } from '../db/tenant/client.js';
-import { getPermissionsForRole } from '../services/auth-context.service.js';
+import { getPermissionsForRole } from '../services/auth/auth-context.service.js';
 
 export async function tenantMiddleware(
   req: Request,
