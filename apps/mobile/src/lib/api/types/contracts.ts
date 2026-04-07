@@ -36,6 +36,15 @@ export interface RegisterInput {
     name?: string;
 }
 
+export interface ForgotPasswordInput {
+    email: string;
+}
+
+export interface ResetPasswordInput {
+    token: string;
+    password: string;
+}
+
 export interface LoginResponse {
     user: AuthUser;
     accessToken: string;
@@ -54,4 +63,8 @@ export interface RefreshResponse {
 export interface MeResponse {
     user: AuthUser;
     tenantContext: TenantContext;
+}
+
+export interface MessageResponse {
+    message: string;
 }

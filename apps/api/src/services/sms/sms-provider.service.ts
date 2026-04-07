@@ -20,17 +20,22 @@ export async function sendSmsWithBulkSms(input: SendSmsInput): Promise<string | 
         `${env.sms.bulksmsTokenId}:${env.sms.bulksmsTokenSecret}`,
     ).toString('base64');
 
+    const payload: { to: string; body: string; from?: string } = {
+        to: input.to,
+        body: input.body,
+    };
+
+    if (env.sms.from) {
+        payload.from = env.sms.from;
+    }
+
     const response = await fetch('https://api.bulksms.com/v1/messages', {
         method: 'POST',
         headers: {
             Authorization: `Basic ${authHeader}`,
             'Content-Type': 'application/json',
         },
-        body: JSON.stringify({
-            from: env.sms.from,
-            to: input.to,
-            body: input.body,
-        }),
+        body: JSON.stringify(payload),
     });
 
     if (!response.ok) {

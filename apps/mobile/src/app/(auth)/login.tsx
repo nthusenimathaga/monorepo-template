@@ -33,7 +33,10 @@ export default function LoginPage() {
                         </Card.Description>
 
                         <View className="mt-6">
-                            <LoginForm onSwitch={() => router.replace('/register')} />
+                            <LoginForm
+                                onSwitch={() => router.replace('/register')}
+                                onForgotPassword={() => router.replace('/forgot-password')}
+                            />
                         </View>
                     </Card.Body>
                 </Card>

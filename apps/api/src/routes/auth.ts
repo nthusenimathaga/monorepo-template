@@ -1,8 +1,8 @@
 import { Router } from 'express';
 import type { Request, Response } from 'express';
-import { eq, and, isNull } from 'drizzle-orm';
+import { eq, and, isNull, gt } from 'drizzle-orm';
 import { controlDb } from '../db/control/client.js';
-import { users, sessions, tenants, userTenants, tenantEvents } from '../db/control/schema.js';
+import { users, sessions, tenants, userTenants, tenantEvents, passwordResetTokens } from '../db/control/schema.js';
 import { hashPassword, verifyPassword } from '../utils/password.js';
 import {
   generateAccessToken,
@@ -20,10 +20,18 @@ import { addEmailSendJob } from '../queues/email.queue.js';
 import { addSmsSendJob } from '../queues/sms.queue.js';
 import { resolveTenantContext } from '../services/auth/auth-context.service.js';
 import type { TenantContext } from '../services/auth/auth-context.service.js';
-import { parseBody, registerSchema, loginSchema, refreshSchema } from '../validation/auth.schemas.js';
+import {
+  parseBody,
+  registerSchema,
+  loginSchema,
+  refreshSchema,
+  forgotPasswordSchema,
+  resetPasswordSchema,
+} from '../validation/auth.schemas.js';
 import crypto from 'node:crypto';
 
 const router = Router();
+const PASSWORD_RESET_TTL_MS = 30 * 60 * 1000;
 
 function sendError(
   req: Request,
@@ -57,6 +65,17 @@ async function getUniqueTenantSlug(baseName: string): Promise<string> {
   }
 
   return `${baseSlug}-${Date.now()}`;
+}
+
+function hashResetToken(token: string): string {
+  return crypto.createHash('sha256').update(token).digest('hex');
+}
+
+function createPasswordResetToken(): { token: string; tokenHash: string; expiresAt: Date } {
+  const token = crypto.randomBytes(32).toString('hex');
+  const tokenHash = hashResetToken(token);
+  const expiresAt = new Date(Date.now() + PASSWORD_RESET_TTL_MS);
+  return { token, tokenHash, expiresAt };
 }
 
 // --- POST /auth/register ---
@@ -447,6 +466,128 @@ router.post('/refresh', async (req, res) => {
   } catch (err) {
     logger.error({ err }, 'Token refresh failed');
     sendError(req, res, 500, 'Internal server error', 'AUTH_REFRESH_FAILED');
+  }
+});
+
+// --- POST /auth/forgot-password ---
+router.post('/forgot-password', async (req, res) => {
+  try {
+    const body = parseBody(forgotPasswordSchema, req, res);
+    if (!body) return;
+
+    const normalizedEmail = body.email.toLowerCase().trim();
+    const user = await controlDb.query.users.findFirst({
+      where: eq(users.email, normalizedEmail),
+      columns: {
+        id: true,
+        email: true,
+        name: true,
+        isActive: true,
+      },
+    });
+
+    if (user && user.isActive) {
+      const { token, tokenHash, expiresAt } = createPasswordResetToken();
+
+      await controlDb
+        .update(passwordResetTokens)
+        .set({ usedAt: new Date() })
+        .where(and(eq(passwordResetTokens.userId, user.id), isNull(passwordResetTokens.usedAt)));
+
+      await controlDb.insert(passwordResetTokens).values({
+        userId: user.id,
+        tokenHash,
+        expiresAt,
+      });
+
+      try {
+        await addEmailSendJob({
+          to: user.email,
+          templateKey: 'password_reset_email',
+          variables: {
+            recipient_name: user.name || 'there',
+            action_url: `${env.appUrl}/auth/reset-password?token=${encodeURIComponent(token)}`,
+          },
+        });
+      } catch (emailQueueErr) {
+        logger.error({ err: emailQueueErr, userId: user.id }, 'Failed to enqueue password reset email');
+      }
+    }
+
+    res.json({
+      message: 'If an account exists for that email, a password reset link has been sent.',
+    });
+  } catch (err) {
+    logger.error({ err }, 'Forgot-password failed');
+    sendError(req, res, 500, 'Internal server error', 'AUTH_FORGOT_PASSWORD_FAILED');
+  }
+});
+
+// --- POST /auth/reset-password ---
+router.post('/reset-password', async (req, res) => {
+  try {
+    const body = parseBody(resetPasswordSchema, req, res);
+    if (!body) return;
+
+    const tokenHash = hashResetToken(body.token);
+
+    const resetTokenRecord = await controlDb.query.passwordResetTokens.findFirst({
+      where: and(
+        eq(passwordResetTokens.tokenHash, tokenHash),
+        isNull(passwordResetTokens.usedAt),
+        gt(passwordResetTokens.expiresAt, new Date()),
+      ),
+      columns: {
+        id: true,
+        userId: true,
+      },
+    });
+
+    if (!resetTokenRecord) {
+      sendError(req, res, 400, 'Invalid or expired password reset token', 'AUTH_RESET_TOKEN_INVALID');
+      return;
+    }
+
+    const user = await controlDb.query.users.findFirst({
+      where: eq(users.id, resetTokenRecord.userId),
+      columns: {
+        id: true,
+        isActive: true,
+      },
+    });
+
+    if (!user || !user.isActive) {
+      await controlDb
+        .update(passwordResetTokens)
+        .set({ usedAt: new Date() })
+        .where(eq(passwordResetTokens.id, resetTokenRecord.id));
+      sendError(req, res, 400, 'Invalid or expired password reset token', 'AUTH_RESET_TOKEN_INVALID');
+      return;
+    }
+
+    const nextPasswordHash = await hashPassword(body.password);
+
+    await controlDb.transaction(async (tx) => {
+      await tx
+        .update(users)
+        .set({ passwordHash: nextPasswordHash, updatedAt: new Date() })
+        .where(eq(users.id, user.id));
+
+      await tx
+        .update(passwordResetTokens)
+        .set({ usedAt: new Date() })
+        .where(and(eq(passwordResetTokens.userId, user.id), isNull(passwordResetTokens.usedAt)));
+
+      await tx
+        .update(sessions)
+        .set({ revokedAt: new Date() })
+        .where(and(eq(sessions.userId, user.id), isNull(sessions.revokedAt)));
+    });
+
+    res.json({ message: 'Password reset successful. Please sign in with your new password.' });
+  } catch (err) {
+    logger.error({ err }, 'Reset-password failed');
+    sendError(req, res, 500, 'Internal server error', 'AUTH_RESET_PASSWORD_FAILED');
   }
 });
 

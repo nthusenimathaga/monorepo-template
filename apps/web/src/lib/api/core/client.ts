@@ -6,8 +6,11 @@ import { webTokenStore } from '../session/token-store';
 import type {
     ApiRequestOptions,
     AuthUser,
+    ForgotPasswordInput,
     LoginInput,
+    MessageResponse,
     RegisterInput,
+    ResetPasswordInput,
     TenantContext,
 } from '../types/contracts';
 import { env } from '#/config/env';
@@ -95,6 +98,14 @@ export class ApiClient {
         }
 
         await this.clearLocalSession();
+    }
+
+    async forgotPassword(input: ForgotPasswordInput): Promise<MessageResponse> {
+        return this.authApi.forgotPassword(input);
+    }
+
+    async resetPassword(input: ResetPasswordInput): Promise<MessageResponse> {
+        return this.authApi.resetPassword(input);
     }
 
     async request<T>(path: string, options?: ApiRequestOptions): Promise<T> {

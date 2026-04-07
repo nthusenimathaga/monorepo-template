@@ -16,6 +16,15 @@ export const refreshSchema = z.object({
     refreshToken: z.string().min(1, 'Refresh token is required'),
 });
 
+export const forgotPasswordSchema = z.object({
+    email: z.string().email('Invalid email address'),
+});
+
+export const resetPasswordSchema = z.object({
+    token: z.string().min(16, 'Reset token is required'),
+    password: z.string().min(8, 'Password must be at least 8 characters'),
+});
+
 /**
  * Parses and validates req.body against a Zod schema.
  * Returns parsed data or sends a 400 and returns null.

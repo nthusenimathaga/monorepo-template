@@ -5,7 +5,7 @@ import { validateLoginForm, hasAuthFormErrors, normalizeLoginInput } from '../..
 import { getApiErrorMessage, logApiError } from '../../../lib/api/core/errors';
 import { useAuth } from '../model/use-auth';
 
-export function LoginForm({ onSwitch }: { onSwitch: () => void }) {
+export function LoginForm({ onSwitch, onForgotPassword }: { onSwitch: () => void; onForgotPassword?: () => void }) {
     const { login } = useAuth();
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
@@ -87,6 +87,12 @@ export function LoginForm({ onSwitch }: { onSwitch: () => void }) {
             <Button variant="primary" onPress={() => void submit()} isDisabled={submitting}>
                 <Button.Label>{submitting ? 'Signing in...' : 'Sign in'}</Button.Label>
             </Button>
+
+            {onForgotPassword ? (
+                <Button variant="ghost" onPress={onForgotPassword}>
+                    <Button.Label>Forgot password?</Button.Label>
+                </Button>
+            ) : null}
 
             <Button variant="ghost" onPress={onSwitch}>
                 <Button.Label>Need an account? Register</Button.Label>

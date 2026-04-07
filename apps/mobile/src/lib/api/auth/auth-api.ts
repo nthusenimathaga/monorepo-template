@@ -1,9 +1,12 @@
 import type { HttpClient } from '../core/http';
 import type {
+    ForgotPasswordInput,
     LoginInput,
     LoginResponse,
+    MessageResponse,
     MeResponse,
     RefreshResponse,
+    ResetPasswordInput,
     RegisterInput,
     RegisterResponse,
 } from '../types/contracts';
@@ -57,6 +60,20 @@ export class AuthApi {
             headers: {
                 Authorization: `Bearer ${accessToken}`,
             },
+        });
+    }
+
+    forgotPassword(input: ForgotPasswordInput): Promise<MessageResponse> {
+        return this.http.requestJson<MessageResponse>('/auth/forgot-password', {
+            method: 'POST',
+            body: input,
+        });
+    }
+
+    resetPassword(input: ResetPasswordInput): Promise<MessageResponse> {
+        return this.http.requestJson<MessageResponse>('/auth/reset-password', {
+            method: 'POST',
+            body: input,
         });
     }
 }

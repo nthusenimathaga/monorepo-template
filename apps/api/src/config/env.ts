@@ -53,7 +53,7 @@ export const env = {
   sms: {
     bulksmsTokenId: process.env['BULKSMS_TOKEN_ID'] || '',
     bulksmsTokenSecret: process.env['BULKSMS_TOKEN_SECRET'] || '',
-    from: process.env['BULKSMS_FROM_NUMBER'] || '',
+    from: process.env['BULKSMS_FROM_NUMBER'] || undefined,
   },
 } as const;
 
@@ -70,5 +70,4 @@ export function validateEnv(): void {
   requireEnv('RESEND_FROM_EMAIL');
   requireEnv('BULKSMS_TOKEN_ID');
   requireEnv('BULKSMS_TOKEN_SECRET');
-  requireEnv('BULKSMS_FROM_NUMBER');
 }

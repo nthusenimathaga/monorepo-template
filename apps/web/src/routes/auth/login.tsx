@@ -1,5 +1,4 @@
 import { Navigate, createFileRoute, useNavigate } from '@tanstack/react-router'
-import { Button } from '@heroui/react'
 import { useAuth } from '#/features/auth'
 import { AuthCard } from '#/features/auth/ui/auth-card'
 import { LoginForm } from '#/features/auth/ui/login-form'
@@ -25,12 +24,10 @@ function LoginPage() {
     return (
         <main className="page-wrap grid min-h-screen place-items-center bg-background px-4 py-10">
             <AuthCard title="Sign in" subtitle="BMS control portal">
-                <div className="space-y-4">
-                    <LoginForm onSwitch={() => navigate({ to: '/auth/register' })} />
-                    <Button variant="ghost" className="w-full" onPress={() => void navigate({ to: '/auth/register' })}>
-                        New here? Register
-                    </Button>
-                </div>
+                <LoginForm
+                    onSwitch={() => navigate({ to: '/auth/register' })}
+                    onForgotPassword={() => navigate({ to: '/auth/forgot-password' })}
+                />
             </AuthCard>
         </main>
     )
