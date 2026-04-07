@@ -1,10 +1,5 @@
 import { ApiError, resolveErrorMessage } from './errors';
-import type { ApiRequestOptions, FetchLike } from './types';
-
-export interface HttpClientConfig {
-    baseUrl: string;
-    fetchFn?: FetchLike;
-}
+import type { ApiRequestOptions } from '../types/contracts';
 
 function buildHeaders(options?: ApiRequestOptions): Record<string, string> {
     return {
@@ -15,15 +10,13 @@ function buildHeaders(options?: ApiRequestOptions): Record<string, string> {
 
 export class HttpClient {
     private readonly baseUrl: string;
-    private readonly fetchFn: FetchLike;
 
-    constructor(config: HttpClientConfig) {
-        this.baseUrl = config.baseUrl.replace(/\/$/, '');
-        this.fetchFn = config.fetchFn || fetch;
+    constructor(baseUrl: string) {
+        this.baseUrl = baseUrl.replace(/\/$/, '');
     }
 
     async requestRaw(path: string, options?: ApiRequestOptions): Promise<Response> {
-        return this.fetchFn(`${this.baseUrl}${path}`, {
+        return fetch(`${this.baseUrl}${path}`, {
             method: options?.method || 'GET',
             headers: buildHeaders(options),
             body: options?.body !== undefined ? JSON.stringify(options.body) : undefined,

@@ -111,9 +111,6 @@ importers:
 
   apps/mobile:
     dependencies:
-      '@neon-monorepo/api-client':
-        specifier: workspace:*
-        version: link:../../packages/api-client
       expo:
         specifier: 54.0.22
         version: 54.0.22(@babel/core@7.29.0)(@expo/metro-runtime@6.1.2)(expo-router@6.0.14)(react-native@0.81.5(@babel/core@7.29.0)(@react-native/metro-config@0.84.1(@babel/core@7.29.0))(@types/react@19.1.17)(react@19.1.0))(react@19.1.0)
@@ -187,9 +184,6 @@ importers:
       '@heroui/styles':
         specifier: ^3.0.1
         version: 3.0.1(tailwind-merge@3.4.0)(tailwindcss@4.1.18)
-      '@neon-monorepo/api-client':
-        specifier: workspace:*
-        version: link:../../packages/api-client
       '@tailwindcss/vite':
         specifier: ^4.1.18
         version: 4.2.2(vite@7.3.1(@types/node@22.19.15)(jiti@2.6.1)(lightningcss@1.32.0)(terser@5.46.1)(tsx@4.21.0)(yaml@2.8.3))
@@ -269,8 +263,6 @@ importers:
       vitest:
         specifier: ^3.0.5
         version: 3.2.4(@types/node@22.19.15)(jiti@2.6.1)(jsdom@28.1.0)(lightningcss@1.32.0)(terser@5.46.1)(tsx@4.21.0)(yaml@2.8.3)
-
-  packages/api-client: {}
 
   packages/eslint-config:
     dependencies:
@@ -10150,9 +10142,7 @@ snapshots:
       metro-runtime: 0.83.5
     transitivePeerDependencies:
       - '@babel/core'
-      - bufferutil
       - supports-color
-      - utf-8-validate
     optional: true
 
   '@react-native/normalize-colors@0.81.5': {}

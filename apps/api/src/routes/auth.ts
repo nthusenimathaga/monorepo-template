@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import type { Request, Response } from 'express';
 import { eq, and, isNull } from 'drizzle-orm';
 import { controlDb } from '../db/control/client.js';
 import { users, sessions, tenants, userTenants, tenantEvents } from '../db/control/schema.js';
@@ -20,6 +21,20 @@ import { parseBody, registerSchema, loginSchema, refreshSchema } from '../valida
 import crypto from 'node:crypto';
 
 const router = Router();
+
+function sendError(
+  req: Request,
+  res: Response,
+  status: number,
+  error: string,
+  code: string,
+): void {
+  res.status(status).json({
+    error,
+    code,
+    requestId: req.id,
+  });
+}
 
 async function getUniqueTenantSlug(baseName: string): Promise<string> {
   const baseSlug = ensureSlugSeed(baseName, 'workspace');
@@ -57,7 +72,7 @@ router.post('/register', async (req, res) => {
       });
 
       if (existing) {
-        res.status(409).json({ error: 'Unable to register with the provided details' });
+        sendError(req, res, 409, 'Unable to register with the provided details', 'AUTH_REGISTER_CONFLICT');
         return;
       }
     } catch (dbErr) {
@@ -244,7 +259,7 @@ router.post('/register', async (req, res) => {
     });
   } catch (err) {
     logger.error({ err }, 'Registration failed');
-    res.status(500).json({ error: 'Internal server error' });
+    sendError(req, res, 500, 'Internal server error', 'AUTH_REGISTER_FAILED');
   }
 });
 
@@ -262,13 +277,13 @@ router.post('/login', async (req, res) => {
     });
 
     if (!user || !user.isActive) {
-      res.status(401).json({ error: 'Invalid email or password' });
+      sendError(req, res, 401, 'Invalid email or password', 'AUTH_INVALID_CREDENTIALS');
       return;
     }
 
     const valid = await verifyPassword(password, user.passwordHash);
     if (!valid) {
-      res.status(401).json({ error: 'Invalid email or password' });
+      sendError(req, res, 401, 'Invalid email or password', 'AUTH_INVALID_CREDENTIALS');
       return;
     }
 
@@ -311,7 +326,7 @@ router.post('/login', async (req, res) => {
     });
   } catch (err) {
     logger.error({ err }, 'Login failed');
-    res.status(500).json({ error: 'Internal server error' });
+    sendError(req, res, 500, 'Internal server error', 'AUTH_LOGIN_FAILED');
   }
 });
 
@@ -334,7 +349,7 @@ router.post('/refresh', async (req, res) => {
     });
 
     if (!session) {
-      res.status(401).json({ error: 'Invalid refresh token' });
+      sendError(req, res, 401, 'Invalid refresh token', 'AUTH_INVALID_REFRESH_TOKEN');
       return;
     }
 
@@ -344,7 +359,7 @@ router.post('/refresh', async (req, res) => {
         .update(sessions)
         .set({ revokedAt: new Date() })
         .where(eq(sessions.id, session.id));
-      res.status(401).json({ error: 'Refresh token expired' });
+      sendError(req, res, 401, 'Refresh token expired', 'AUTH_REFRESH_TOKEN_EXPIRED');
       return;
     }
 
@@ -360,7 +375,7 @@ router.post('/refresh', async (req, res) => {
         { sessionId: session.id, userId: session.userId },
         'Refresh token user-agent mismatch — session revoked',
       );
-      res.status(401).json({ error: 'Invalid refresh token' });
+      sendError(req, res, 401, 'Invalid refresh token', 'AUTH_INVALID_REFRESH_TOKEN');
       return;
     }
 
@@ -370,7 +385,7 @@ router.post('/refresh', async (req, res) => {
     });
 
     if (!user || !user.isActive) {
-      res.status(401).json({ error: 'User not found or inactive' });
+      sendError(req, res, 401, 'User not found or inactive', 'AUTH_USER_INACTIVE');
       return;
     }
 
@@ -410,7 +425,7 @@ router.post('/refresh', async (req, res) => {
     });
   } catch (err) {
     logger.error({ err }, 'Token refresh failed');
-    res.status(500).json({ error: 'Internal server error' });
+    sendError(req, res, 500, 'Internal server error', 'AUTH_REFRESH_FAILED');
   }
 });
 
@@ -432,7 +447,7 @@ router.get('/me', authMiddleware, async (req, res) => {
     });
 
     if (!user || !user.isActive) {
-      res.status(404).json({ error: 'User not found' });
+      sendError(req, res, 404, 'User not found', 'AUTH_USER_NOT_FOUND');
       return;
     }
 
@@ -441,7 +456,7 @@ router.get('/me', authMiddleware, async (req, res) => {
     res.json({ user, tenantContext });
   } catch (err) {
     logger.error({ err }, 'Get current user failed');
-    res.status(500).json({ error: 'Internal server error' });
+    sendError(req, res, 500, 'Internal server error', 'AUTH_ME_FAILED');
   }
 });
 
@@ -484,7 +499,7 @@ router.post('/logout', authMiddleware, async (req, res) => {
     res.json({ message: 'Logged out successfully' });
   } catch (err) {
     logger.error({ err }, 'Logout failed');
-    res.status(500).json({ error: 'Internal server error' });
+    sendError(req, res, 500, 'Internal server error', 'AUTH_LOGOUT_FAILED');
   }
 });
 
@@ -503,7 +518,7 @@ router.post('/logout-all', authMiddleware, async (req, res) => {
     res.json({ message: 'All sessions revoked successfully' });
   } catch (err) {
     logger.error({ err }, 'Logout-all failed');
-    res.status(500).json({ error: 'Internal server error' });
+    sendError(req, res, 500, 'Internal server error', 'AUTH_LOGOUT_ALL_FAILED');
   }
 });
 

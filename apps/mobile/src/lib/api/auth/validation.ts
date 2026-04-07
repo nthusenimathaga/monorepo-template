@@ -1,4 +1,4 @@
-import type { LoginInput, RegisterInput } from './types';
+import type { LoginInput, RegisterInput } from '../types/contracts';
 
 export const MIN_REGISTER_PASSWORD_LENGTH = 8;
 

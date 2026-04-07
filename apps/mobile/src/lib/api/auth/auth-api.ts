@@ -1,4 +1,4 @@
-import { HttpClient } from './http';
+import type { HttpClient } from '../core/http';
 import type {
     LoginInput,
     LoginResponse,
@@ -6,7 +6,7 @@ import type {
     RefreshResponse,
     RegisterInput,
     RegisterResponse,
-} from './types';
+} from '../types/contracts';
 
 export class AuthApi {
     constructor(private readonly http: HttpClient) { }

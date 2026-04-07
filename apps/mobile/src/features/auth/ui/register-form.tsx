@@ -1,13 +1,13 @@
 import { useState } from 'react';
 import { Text, View } from 'react-native';
-import { Button, Checkbox, FieldError, Input, Label, TextField } from 'heroui-native';
+import { Alert, Button, Checkbox, FieldError, Input, Label, TextField } from 'heroui-native';
+import { getApiErrorMessage, logApiError } from '../../../lib/api/core/errors';
 import {
-    ApiError,
     MIN_REGISTER_PASSWORD_LENGTH,
     hasAuthFormErrors,
     normalizeRegisterInput,
     validateRegisterForm,
-} from '@neon-monorepo/api-client';
+} from '../../../lib/api/auth/validation';
 import { useAuth } from '../model/use-auth';
 
 export function RegisterForm() {
@@ -39,11 +39,8 @@ export function RegisterForm() {
         try {
             await register(normalizeRegisterInput({ name, email, password, agreedToTerms }));
         } catch (err) {
-            if (err instanceof ApiError) {
-                setError(err.message);
-            } else {
-                setError('Unable to create account right now.');
-            }
+            logApiError('auth.register', err);
+            setError(getApiErrorMessage(err, 'Unable to create account right now.'));
         } finally {
             setSubmitting(false);
         }
@@ -123,7 +120,14 @@ export function RegisterForm() {
                 </View>
             </View>
 
-            {error ? <FieldError>{error}</FieldError> : null}
+            {error ? (
+                <Alert status="danger">
+                    <Alert.Content>
+                        <Alert.Title>Registration failed</Alert.Title>
+                        <Alert.Description>{error}</Alert.Description>
+                    </Alert.Content>
+                </Alert>
+            ) : null}
 
             <Button variant="primary" onPress={() => void submit()} isDisabled={submitting}>
                 <Button.Label>{submitting ? 'Creating account...' : 'Create account'}</Button.Label>

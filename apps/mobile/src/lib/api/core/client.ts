@@ -1,38 +1,30 @@
-import { ApiError } from './errors';
-import { AuthApi } from './auth-api';
+import { ApiError, resolveErrorMessage } from './errors';
+import { AuthApi } from '../auth/auth-api';
 import { HttpClient, safeJson } from './http';
+import type { TokenStore } from '../session/token-store';
+import { mobileTokenStore } from '../session/token-store';
 import type {
     ApiRequestOptions,
     AuthUser,
-    FetchLike,
     LoginInput,
     RegisterInput,
     TenantContext,
-} from './types';
-import type { TokenStore } from './token-store';
-
-export interface ApiClientConfig {
-    baseUrl: string;
-    tokenStore: TokenStore;
-    fetchFn?: FetchLike;
-    onAuthFailure?: () => void;
-}
+} from '../types/contracts';
+import { env } from '../../config/env';
 
 export class ApiClient {
     private readonly http: HttpClient;
     private readonly authApi: AuthApi;
     private readonly tokenStore: TokenStore;
-    private readonly onAuthFailure?: () => void;
 
     private accessToken: string | null = null;
     private tenantContext: TenantContext | null = null;
     private refreshInFlight: Promise<boolean> | null = null;
 
-    constructor(config: ApiClientConfig) {
-        this.http = new HttpClient({ baseUrl: config.baseUrl, fetchFn: config.fetchFn });
+    constructor(baseUrl: string, tokenStore: TokenStore) {
+        this.http = new HttpClient(baseUrl);
         this.authApi = new AuthApi(this.http);
-        this.tokenStore = config.tokenStore;
-        this.onAuthFailure = config.onAuthFailure;
+        this.tokenStore = tokenStore;
     }
 
     async initializeSession(): Promise<boolean> {
@@ -143,7 +135,7 @@ export class ApiClient {
         const payload = await safeJson(response);
 
         if (!response.ok) {
-            throw new ApiError(response.status, 'Request failed', payload);
+            throw new ApiError(response.status, resolveErrorMessage(payload, 'Request failed'), payload);
         }
 
         return payload as T;
@@ -182,9 +174,7 @@ export class ApiClient {
         this.accessToken = null;
         this.tenantContext = null;
         await this.tokenStore.clearRefreshToken();
-
-        if (this.onAuthFailure) {
-            this.onAuthFailure();
-        }
     }
 }
+
+export const apiClient = new ApiClient(env.apiBaseUrl, mobileTokenStore);

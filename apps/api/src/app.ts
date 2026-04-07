@@ -10,6 +10,7 @@ import { tenantsRouter } from './routes/tenants.js';
 import { authMiddleware } from './middleware/auth.middleware.js';
 import { tenantMiddleware } from './middleware/tenant.middleware.js';
 import type { Request, Response, NextFunction } from 'express';
+import crypto from 'node:crypto';
 
 export function createApp(): express.Express {
   const app = express();
@@ -46,6 +47,15 @@ export function createApp(): express.Express {
   app.use(
     pinoHttp({
       logger,
+      genReqId(req, res) {
+        const incomingId = req.headers['x-request-id'];
+        const requestId =
+          typeof incomingId === 'string' && incomingId.trim().length > 0
+            ? incomingId
+            : crypto.randomUUID();
+        res.setHeader('x-request-id', requestId);
+        return requestId;
+      },
       customLogLevel(_req, res, err) {
         if (err || (res.statusCode >= 500 && res.statusCode < 600)) {
           return 'error';
@@ -79,14 +89,20 @@ export function createApp(): express.Express {
   app.use('/api', apiLimiter, authMiddleware, tenantMiddleware);
 
   // 404 handler
-  app.use((_req: Request, res: Response) => {
-    res.status(404).json({ error: 'Not Found' });
+  app.use((req: Request, res: Response) => {
+    res.status(404).json({
+      error: 'Not Found',
+      requestId: req.id,
+    });
   });
 
   // Global error handler
-  app.use((err: Error, _req: Request, res: Response, _next: NextFunction) => {
-    logger.error({ err }, 'Unhandled error');
-    res.status(500).json({ error: 'Internal Server Error' });
+  app.use((err: Error, req: Request, res: Response, _next: NextFunction) => {
+    logger.error({ err, requestId: req.id }, 'Unhandled error');
+    res.status(500).json({
+      error: 'Internal Server Error',
+      requestId: req.id,
+    });
   });
 
   return app;

@@ -14,12 +14,20 @@ export async function tenantMiddleware(
   const externalOrgId = req.headers['x-tenant-id'] as string | undefined;
 
   if (!req.user) {
-    res.status(401).json({ error: 'Authentication is required' });
+    res.status(401).json({
+      error: 'Authentication is required',
+      code: 'AUTH_REQUIRED',
+      requestId: req.id,
+    });
     return;
   }
 
   if (!externalOrgId) {
-    res.status(403).json({ error: 'Missing x-tenant-id header' });
+    res.status(403).json({
+      error: 'Missing x-tenant-id header',
+      code: 'TENANT_HEADER_MISSING',
+      requestId: req.id,
+    });
     return;
   }
 
@@ -30,12 +38,20 @@ export async function tenantMiddleware(
     });
 
     if (!tenant) {
-      res.status(404).json({ error: 'Tenant not found' });
+      res.status(404).json({
+        error: 'Tenant not found',
+        code: 'TENANT_NOT_FOUND',
+        requestId: req.id,
+      });
       return;
     }
 
     if (req.user.tenantExternalOrgId && req.user.tenantExternalOrgId !== externalOrgId) {
-      res.status(403).json({ error: 'Tenant header does not match active tenant context' });
+      res.status(403).json({
+        error: 'Tenant header does not match active tenant context',
+        code: 'TENANT_HEADER_MISMATCH',
+        requestId: req.id,
+      });
       return;
     }
 
@@ -47,12 +63,20 @@ export async function tenantMiddleware(
     });
 
     if (!membership) {
-      res.status(403).json({ error: 'User is not a member of this tenant' });
+      res.status(403).json({
+        error: 'User is not a member of this tenant',
+        code: 'TENANT_MEMBERSHIP_REQUIRED',
+        requestId: req.id,
+      });
       return;
     }
 
     if (tenant.status !== 'active') {
-      res.status(403).json({ error: `Tenant is not active (status: ${tenant.status})` });
+      res.status(403).json({
+        error: `Tenant is not active (status: ${tenant.status})`,
+        code: 'TENANT_NOT_ACTIVE',
+        requestId: req.id,
+      });
       return;
     }
 
@@ -67,7 +91,11 @@ export async function tenantMiddleware(
       !project.connStringIv ||
       !project.connStringTag
     ) {
-      res.status(404).json({ error: 'Tenant database not provisioned' });
+      res.status(404).json({
+        error: 'Tenant database not provisioned',
+        code: 'TENANT_DB_NOT_PROVISIONED',
+        requestId: req.id,
+      });
       return;
     }
 

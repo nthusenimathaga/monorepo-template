@@ -1,6 +1,6 @@
-import type { AuthUser, LoginInput, RegisterInput, TenantContext } from '@neon-monorepo/api-client';
+import type { AuthUser, LoginInput, RegisterInput, TenantContext } from '../../../lib/api/types/contracts';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
-import { apiClient } from '../../../lib/api/client';
+import { apiClient } from '../../../lib/api/core/client';
 
 type AuthStatus = 'loading' | 'authenticated' | 'unauthenticated';
 

@@ -5,7 +5,11 @@ export function authMiddleware(req: Request, res: Response, next: NextFunction):
   const authHeader = req.headers.authorization;
 
   if (!authHeader || !authHeader.startsWith('Bearer ')) {
-    res.status(401).json({ error: 'Missing or invalid Authorization header' });
+    res.status(401).json({
+      error: 'Missing or invalid Authorization header',
+      code: 'AUTH_MISSING_TOKEN',
+      requestId: req.id,
+    });
     return;
   }
 
@@ -16,6 +20,10 @@ export function authMiddleware(req: Request, res: Response, next: NextFunction):
     req.user = payload;
     next();
   } catch {
-    res.status(401).json({ error: 'Invalid or expired access token' });
+    res.status(401).json({
+      error: 'Invalid or expired access token',
+      code: 'AUTH_INVALID_TOKEN',
+      requestId: req.id,
+    });
   }
 }

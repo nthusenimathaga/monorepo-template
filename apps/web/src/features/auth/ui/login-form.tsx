@@ -1,6 +1,7 @@
 import { useState } from 'react';
-import { Button, FieldError, Input, Label, TextField } from '@heroui/react';
-import { ApiError, hasAuthFormErrors, normalizeLoginInput, validateLoginForm } from '@neon-monorepo/api-client';
+import { Alert, Button, FieldError, Input, Label, TextField } from '@heroui/react';
+import { validateLoginForm, hasAuthFormErrors, normalizeLoginInput } from '#/lib/api/auth/validation';
+import { getApiErrorMessage, logApiError } from '#/lib/api/core/errors';
 import { useAuth } from '../model/use-auth';
 
 export function LoginForm({ onSwitch }: { onSwitch: () => void }) {
@@ -28,11 +29,8 @@ export function LoginForm({ onSwitch }: { onSwitch: () => void }) {
         try {
             await login(normalizeLoginInput({ email, password }));
         } catch (err) {
-            if (err instanceof ApiError) {
-                setError(err.message);
-            } else {
-                setError('Unable to sign in right now.');
-            }
+            logApiError('auth.login', err);
+            setError(getApiErrorMessage(err, 'Unable to sign in right now.'));
         } finally {
             setSubmitting(false);
         }
@@ -81,7 +79,14 @@ export function LoginForm({ onSwitch }: { onSwitch: () => void }) {
                 {showPasswordError ? <FieldError>{validationErrors.password}</FieldError> : null}
             </TextField>
 
-            {error ? <FieldError>{error}</FieldError> : null}
+            {error ? (
+                <Alert status="danger">
+                    <Alert.Content>
+                        <Alert.Title>Sign in failed</Alert.Title>
+                        <Alert.Description>{error}</Alert.Description>
+                    </Alert.Content>
+                </Alert>
+            ) : null}
 
             <div className="space-y-3 pt-2">
                 <Button variant="primary" isDisabled={submitting} className="w-full" onPress={() => void submit()}>

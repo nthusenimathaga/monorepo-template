@@ -15,7 +15,6 @@
     "check": "prettier --write . && eslint --fix"
   },
   "dependencies": {
-    "@neon-monorepo/api-client": "workspace:*",
     "@heroui/react": "^3.0.1",
     "@heroui/styles": "^3.0.1",
     "@tailwindcss/vite": "^4.1.18",
