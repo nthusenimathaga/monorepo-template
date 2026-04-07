@@ -13,7 +13,7 @@ import type {
     ResetPasswordInput,
     TenantContext,
 } from '../types/contracts';
-import { env } from '../../config/env';
+import { env } from '../../../config/env';
 
 export class ApiClient {
     private readonly http: HttpClient;

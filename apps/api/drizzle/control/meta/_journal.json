@@ -29,6 +29,13 @@
       "when": 1775558400000,
       "tag": "0003_neat_felicia_hardy",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1775559000000,
+      "tag": "0004_fancy_silver_samurai",
+      "breakpoints": true
     }
   ]
 }

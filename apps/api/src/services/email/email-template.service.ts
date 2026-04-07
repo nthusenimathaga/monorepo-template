@@ -23,6 +23,7 @@ type DbTemplateShape = {
     subject: string;
     body: string;
     signature: string;
+    footer: string;
     buttonEnabled: boolean;
     buttonText: string;
 };
@@ -86,6 +87,7 @@ async function findTenantTemplate(
             subject: true,
             body: true,
             signature: true,
+            footer: true,
             buttonEnabled: true,
             buttonText: true,
         },
@@ -105,6 +107,7 @@ async function findControlTemplate(templateKey: string, locale: string): Promise
             subject: true,
             body: true,
             signature: true,
+            footer: true,
             buttonEnabled: true,
             buttonText: true,
         },
@@ -156,12 +159,17 @@ export async function renderEmailTemplate(input: EmailTemplateRenderInput): Prom
         '\n',
         '<br />',
     );
+    const footer = replaceTemplateVariables(template.footer, templateVars, { strict: true }).replaceAll(
+        '\n',
+        '<br />',
+    );
     const buttonSection = buildButtonSection(template, templateVars);
 
     const html = skeletonHtml
         .replaceAll('{{email_subject}}', subject)
         .replaceAll('{{email_body}}', body)
         .replaceAll('{{email_signature}}', signature)
+        .replaceAll('{{email_footer}}', footer)
         .replaceAll('{{email_button_section}}', buttonSection)
         .replaceAll('{{app_name}}', escapeHtml(appName));
 

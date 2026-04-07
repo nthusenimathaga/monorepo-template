@@ -19,6 +19,7 @@ export const emailTemplates = pgTable(
     subject: text('subject').notNull(),
     body: text('body').notNull(),
     signature: text('signature').notNull(),
+    footer: text('footer').notNull().default('Sent by {{app_name}}'),
     buttonEnabled: boolean('button_enabled').notNull().default(false),
     buttonText: text('button_text').notNull().default('View details'),
     isActive: boolean('is_active').notNull().default(true),
