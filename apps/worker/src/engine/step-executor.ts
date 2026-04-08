@@ -95,7 +95,7 @@ async function executeTrigggerStep(
  */
 async function executeDelayStep(
     step: WorkflowStep,
-    context: Record<string, unknown>,
+    _context: Record<string, unknown>,
 ): Promise<StepExecutionResult> {
     const delayMs = (step.config?.delayMs as number) || 1000;
 

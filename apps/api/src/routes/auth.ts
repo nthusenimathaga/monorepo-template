@@ -17,7 +17,6 @@ import { env } from '../config/env.js';
 import { ensureSlugSeed } from '../utils/slug.js';
 import { addTenantProvisionJob } from '../queues/tenant-provision.queue.js';
 import { addEmailSendJob } from '../queues/email.queue.js';
-import { addSmsSendJob } from '../queues/sms.queue.js';
 import { resolveTenantContext } from '../services/auth/auth-context.service.js';
 import type { TenantContext } from '../services/auth/auth-context.service.js';
 import {

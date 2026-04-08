@@ -3,8 +3,8 @@ import {
     DeleteMessageCommand,
 } from '@aws-sdk/client-sqs';
 import { getSQSClient } from '@neon-monorepo/sqs';
-import { createControlDb } from '@neon-monorepo/db';
 import { controlSchema } from '@neon-monorepo/db';
+import type { createControlDb } from '@neon-monorepo/db';
 import { eq } from 'drizzle-orm';
 import { decrypt } from '../utils/encryption.js';
 import { logger } from '../config/logger.js';
