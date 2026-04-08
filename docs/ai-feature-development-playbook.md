@@ -2,6 +2,15 @@
 
 This playbook captures best practices already present in this repository so future features stay consistent and maintainable.
 
+## Current Product Snapshot (2026-04-07)
+
+- API foundations are active: auth lifecycle endpoints, tenant context resolution, and tenant event/migration routes.
+- Async tenant operations run through BullMQ queues and workers.
+- Web and mobile are both wired around the shared API client contract.
+- Both app entry routes are login-first:
+- Web `/` redirects to `/auth/login`.
+- Mobile `/` redirects to `/login`.
+
 ## Core Engineering Principles
 
 1. Keep features modular by domain.

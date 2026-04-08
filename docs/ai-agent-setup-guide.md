@@ -17,6 +17,16 @@ Provide a repeatable setup flow for:
 - Mobile: Expo Router + HeroUI Native + Uniwind
 - Shared SDK: packages/api-client
 
+## Current App Status (2026-04-07)
+
+- API auth endpoints are implemented and token rotation flow is active.
+- Tenant provisioning and tenant schema migration are job-driven via queues/workers.
+- Web has auth + dashboard route flow active.
+- Mobile has auth route flow active.
+- Entry route behavior is login-first on both clients:
+- Web `/` redirects to `/auth/login`.
+- Mobile `/` redirects to `/login`.
+
 ## Workspace Layout
 
 - apps/api: backend, queues, workers, schemas

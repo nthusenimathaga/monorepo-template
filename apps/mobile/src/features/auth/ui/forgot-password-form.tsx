@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import { View } from 'react-native';
-import { Alert, Button, FieldError, Input, Label, TextField } from 'heroui-native';
+import { Button, FieldError, Input, Label, TextField } from 'heroui-native';
 import { normalizeForgotPasswordInput, validateForgotPasswordForm } from '../../../lib/api/auth/validation';
 import { getApiErrorMessage, logApiError } from '../../../lib/api/core/errors';
 import { apiClient } from '../../../lib/api/client';
+import { ThemedAlert } from './themed-alert';
 
 export function ForgotPasswordForm({ onBackToLogin }: { onBackToLogin: () => void }) {
     const [email, setEmail] = useState('');
@@ -40,7 +41,7 @@ export function ForgotPasswordForm({ onBackToLogin }: { onBackToLogin: () => voi
     return (
         <View className="gap-4">
             <TextField isRequired isInvalid={Boolean(showEmailError)}>
-                <Label className="font-sans text-xs uppercase tracking-[2px] text-muted">Email</Label>
+                <Label className="font-sans text-base font-semibold text-foreground">Email Address</Label>
                 <Input
                     autoCapitalize="none"
                     autoCorrect={false}
@@ -52,32 +53,18 @@ export function ForgotPasswordForm({ onBackToLogin }: { onBackToLogin: () => voi
                         setEmail(value);
                         setError(null);
                     }}
-                    className="h-11"
-                    placeholder="you@company.com"
+                    className="h-12 border border-border bg-background"
+                    placeholder="Enter your email"
                 />
                 {showEmailError ? <FieldError>{validationErrors.email}</FieldError> : null}
             </TextField>
 
-            {error ? (
-                <Alert status="danger">
-                    <Alert.Content>
-                        <Alert.Title>Request failed</Alert.Title>
-                        <Alert.Description>{error}</Alert.Description>
-                    </Alert.Content>
-                </Alert>
-            ) : null}
+            {error ? <ThemedAlert status="danger" title="Request failed" description={error} /> : null}
 
-            {success ? (
-                <Alert status="success">
-                    <Alert.Content>
-                        <Alert.Title>Check your inbox</Alert.Title>
-                        <Alert.Description>{success}</Alert.Description>
-                    </Alert.Content>
-                </Alert>
-            ) : null}
+            {success ? <ThemedAlert status="success" title="Check your inbox" description={success} /> : null}
 
-            <Button variant="primary" onPress={() => void submit()} isDisabled={submitting}>
-                <Button.Label>{submitting ? 'Submitting...' : 'Send reset link'}</Button.Label>
+            <Button variant="primary" onPress={() => void submit()} isDisabled={submitting} className="h-12">
+                <Button.Label className="font-heading text-lg font-semibold">{submitting ? 'Submitting...' : 'Send reset link'}</Button.Label>
             </Button>
 
             <Button variant="ghost" onPress={onBackToLogin}>

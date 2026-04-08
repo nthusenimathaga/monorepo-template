@@ -1,14 +1,16 @@
 import { useState } from 'react';
-import { View } from 'react-native';
-import { Alert, Button, FieldError, Input, Label, TextField } from 'heroui-native';
+import { Pressable, Text, View } from 'react-native';
+import { Button, Checkbox, FieldError, Input, Label, TextField } from 'heroui-native';
 import { validateLoginForm, hasAuthFormErrors, normalizeLoginInput } from '../../../lib/api/auth/validation';
 import { getApiErrorMessage, logApiError } from '../../../lib/api/core/errors';
 import { useAuth } from '../model/use-auth';
+import { ThemedAlert } from './themed-alert';
 
-export function LoginForm({ onSwitch, onForgotPassword }: { onSwitch: () => void; onForgotPassword?: () => void }) {
+export function LoginForm({ onSwitch, onForgotPassword }: { onSwitch?: () => void; onForgotPassword?: () => void }) {
     const { login } = useAuth();
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
+    const [rememberMe, setRememberMe] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const [submitting, setSubmitting] = useState(false);
     const [touched, setTouched] = useState({ email: false, password: false });
@@ -40,7 +42,7 @@ export function LoginForm({ onSwitch, onForgotPassword }: { onSwitch: () => void
     return (
         <View className="gap-4">
             <TextField isRequired isInvalid={Boolean(showEmailError)}>
-                <Label className="font-sans text-xs uppercase tracking-[2px] text-muted">Email</Label>
+                <Label className="font-sans text-base font-semibold text-foreground">Email Address</Label>
                 <Input
                     autoCapitalize="none"
                     autoCorrect={false}
@@ -52,14 +54,14 @@ export function LoginForm({ onSwitch, onForgotPassword }: { onSwitch: () => void
                         setEmail(value);
                         setError(null);
                     }}
-                    className="h-11"
-                    placeholder="you@company.com"
+                    className="h-12 border border-border bg-background"
+                    placeholder="Enter your email"
                 />
                 {showEmailError ? <FieldError>{validationErrors.email}</FieldError> : null}
             </TextField>
 
             <TextField isRequired isInvalid={Boolean(showPasswordError)}>
-                <Label className="font-sans text-xs uppercase tracking-[2px] text-muted">Password</Label>
+                <Label className="font-sans text-base font-semibold text-foreground">Password</Label>
                 <Input
                     secureTextEntry
                     value={password}
@@ -69,34 +71,40 @@ export function LoginForm({ onSwitch, onForgotPassword }: { onSwitch: () => void
                         setPassword(value);
                         setError(null);
                     }}
-                    className="h-11"
-                    placeholder="********"
+                    className="h-12 border border-border bg-background"
+                    placeholder="Enter your password"
                 />
                 {showPasswordError ? <FieldError>{validationErrors.password}</FieldError> : null}
             </TextField>
 
-            {error ? (
-                <Alert status="danger">
-                    <Alert.Content>
-                        <Alert.Title>Sign in failed</Alert.Title>
-                        <Alert.Description>{error}</Alert.Description>
-                    </Alert.Content>
-                </Alert>
-            ) : null}
+            {error ? <ThemedAlert status="danger" title="Sign in failed" description={error} /> : null}
 
-            <Button variant="primary" onPress={() => void submit()} isDisabled={submitting}>
-                <Button.Label>{submitting ? 'Signing in...' : 'Sign in'}</Button.Label>
+            <View className="flex-row items-center justify-between gap-3">
+                <View className="flex-row items-center gap-2">
+                    <Checkbox isSelected={rememberMe} onSelectedChange={(isSelected) => setRememberMe(isSelected)}>
+                        <Checkbox.Indicator />
+                    </Checkbox>
+                    <Text className="font-sans text-sm text-muted">Remember me</Text>
+                </View>
+                {onForgotPassword ? (
+                    <Pressable onPress={onForgotPassword}>
+                        <Text className="font-sans text-sm font-semibold text-accent">Forgot Password?</Text>
+                    </Pressable>
+                ) : null}
+            </View>
+
+            <Button variant="primary" onPress={() => void submit()} isDisabled={submitting} className="h-12">
+                <Button.Label className="font-heading text-xl font-semibold">
+                    {submitting ? 'Signing In...' : 'Sign In'}
+                </Button.Label>
             </Button>
 
-            {onForgotPassword ? (
-                <Button variant="ghost" onPress={onForgotPassword}>
-                    <Button.Label>Forgot password?</Button.Label>
-                </Button>
-            ) : null}
-
-            <Button variant="ghost" onPress={onSwitch}>
-                <Button.Label>Need an account? Register</Button.Label>
-            </Button>
+            <Text className="pt-2 text-center font-sans text-sm text-muted">
+                Don&apos;t have an account?{' '}
+                <Text className="font-semibold text-accent" onPress={() => onSwitch?.()}>
+                    Contact Sales
+                </Text>
+            </Text>
         </View>
     );
 }

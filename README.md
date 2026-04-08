@@ -10,6 +10,19 @@ Main building blocks:
 - Mobile: Expo Router + HeroUI Native
 - Shared contract: packages/api-client (used by web and mobile)
 
+## Current App Status (2026-04-07)
+
+What is implemented now:
+- API has auth (register/login/refresh/logout/logout-all), tenant context endpoints, tenant provisioning, and tenant schema migration jobs.
+- Queue-backed workers are in place for tenant provisioning and schema migration, plus email/SMS worker scaffolding.
+- Web app has working auth screens and dashboard route wiring.
+- Mobile app has auth screens and shared API client integration patterns in place.
+- Shared API contract flow is established via packages/api-client.
+
+Current default routing behavior:
+- Web index route `/` redirects to `/auth/login`.
+- Mobile index route `/` redirects to `/login`.
+
 ## Monorepo Structure
 
 ```text

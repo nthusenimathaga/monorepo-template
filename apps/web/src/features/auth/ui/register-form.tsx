@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Alert, Button, Checkbox, Description, FieldError, Input, Label, TextField } from '@heroui/react';
+import { Button, Checkbox, Description, FieldError, Input, Label, TextField } from '@heroui/react';
 import { getApiErrorMessage, logApiError } from '#/lib/api/core/errors';
 import {
     MIN_REGISTER_PASSWORD_LENGTH,
@@ -8,6 +8,7 @@ import {
     validateRegisterForm,
 } from '#/lib/api/auth/validation';
 import { useAuth } from '../model/use-auth';
+import { ThemedAlert } from './themed-alert';
 
 export function RegisterForm() {
     const { register } = useAuth();
@@ -129,14 +130,7 @@ export function RegisterForm() {
                 </Checkbox.Content>
             </Checkbox>
 
-            {error ? (
-                <Alert status="danger">
-                    <Alert.Content>
-                        <Alert.Title>Registration failed</Alert.Title>
-                        <Alert.Description>{error}</Alert.Description>
-                    </Alert.Content>
-                </Alert>
-            ) : null}
+            {error ? <ThemedAlert status="danger" title="Registration failed" description={error} /> : null}
 
             <div className="pt-2">
                 <Button variant="primary" isDisabled={submitting} className="w-full" onPress={() => void submit()}>

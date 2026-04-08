@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { View } from 'react-native';
-import { Alert, Button, FieldError, Input, Label, TextField } from 'heroui-native';
+import { Button, FieldError, Input, Label, TextField } from 'heroui-native';
 import {
     MIN_REGISTER_PASSWORD_LENGTH,
     normalizeResetPasswordInput,
@@ -8,13 +8,13 @@ import {
 } from '../../../lib/api/auth/validation';
 import { getApiErrorMessage, logApiError } from '../../../lib/api/core/errors';
 import { apiClient } from '../../../lib/api/client';
+import { ThemedAlert } from './themed-alert';
 
-export function ResetPasswordForm({ initialToken, onBackToLogin }: { initialToken?: string; onBackToLogin: () => void }) {
-    const [token, setToken] = useState(initialToken || '');
+export function ResetPasswordForm({ token, onBackToLogin }: { token: string; onBackToLogin: () => void }) {
     const [password, setPassword] = useState('');
     const [confirmPassword, setConfirmPassword] = useState('');
     const [submitting, setSubmitting] = useState(false);
-    const [touched, setTouched] = useState({ token: false, password: false, confirmPassword: false });
+    const [touched, setTouched] = useState({ password: false, confirmPassword: false });
     const [error, setError] = useState<string | null>(null);
     const [success, setSuccess] = useState<string | null>(null);
 
@@ -24,11 +24,11 @@ export function ResetPasswordForm({ initialToken, onBackToLogin }: { initialToke
     );
 
     const submit = async () => {
-        setTouched({ token: true, password: true, confirmPassword: true });
+        setTouched({ password: true, confirmPassword: true });
         setError(null);
         setSuccess(null);
 
-        if (validationErrors.token || validationErrors.password || validationErrors.confirmPassword) {
+        if (validationErrors.password || validationErrors.confirmPassword) {
             return;
         }
 
@@ -47,25 +47,20 @@ export function ResetPasswordForm({ initialToken, onBackToLogin }: { initialToke
         }
     };
 
+    const tokenMissing = !token.trim();
+
     return (
         <View className="gap-4">
-            <TextField isRequired isInvalid={Boolean(touched.token && validationErrors.token)}>
-                <Label className="font-sans text-xs uppercase tracking-[2px] text-muted">Reset token</Label>
-                <Input
-                    value={token}
-                    onBlur={() => setTouched((current) => ({ ...current, token: true }))}
-                    onChangeText={(value) => {
-                        setToken(value);
-                        setError(null);
-                    }}
-                    className="h-11"
-                    placeholder="Paste token from email"
+            {tokenMissing ? (
+                <ThemedAlert
+                    status="danger"
+                    title="Missing reset token"
+                    description="Reset link is invalid or incomplete. Open the full link from your email."
                 />
-                {touched.token && validationErrors.token ? <FieldError>{validationErrors.token}</FieldError> : null}
-            </TextField>
+            ) : null}
 
             <TextField isRequired isInvalid={Boolean(touched.password && validationErrors.password)}>
-                <Label className="font-sans text-xs uppercase tracking-[2px] text-muted">New password</Label>
+                <Label className="font-sans text-base font-semibold text-foreground">New Password</Label>
                 <Input
                     secureTextEntry
                     value={password}
@@ -75,14 +70,14 @@ export function ResetPasswordForm({ initialToken, onBackToLogin }: { initialToke
                         setPassword(value);
                         setError(null);
                     }}
-                    className="h-11"
+                    className="h-12 border border-border bg-background"
                     placeholder={`Minimum ${MIN_REGISTER_PASSWORD_LENGTH} characters`}
                 />
                 {touched.password && validationErrors.password ? <FieldError>{validationErrors.password}</FieldError> : null}
             </TextField>
 
             <TextField isRequired isInvalid={Boolean(touched.confirmPassword && validationErrors.confirmPassword)}>
-                <Label className="font-sans text-xs uppercase tracking-[2px] text-muted">Confirm password</Label>
+                <Label className="font-sans text-base font-semibold text-foreground">Confirm Password</Label>
                 <Input
                     secureTextEntry
                     value={confirmPassword}
@@ -92,7 +87,7 @@ export function ResetPasswordForm({ initialToken, onBackToLogin }: { initialToke
                         setConfirmPassword(value);
                         setError(null);
                     }}
-                    className="h-11"
+                    className="h-12 border border-border bg-background"
                     placeholder="Re-enter your password"
                 />
                 {touched.confirmPassword && validationErrors.confirmPassword ? (
@@ -100,26 +95,12 @@ export function ResetPasswordForm({ initialToken, onBackToLogin }: { initialToke
                 ) : null}
             </TextField>
 
-            {error ? (
-                <Alert status="danger">
-                    <Alert.Content>
-                        <Alert.Title>Reset failed</Alert.Title>
-                        <Alert.Description>{error}</Alert.Description>
-                    </Alert.Content>
-                </Alert>
-            ) : null}
+            {error ? <ThemedAlert status="danger" title="Reset failed" description={error} /> : null}
 
-            {success ? (
-                <Alert status="success">
-                    <Alert.Content>
-                        <Alert.Title>Password updated</Alert.Title>
-                        <Alert.Description>{success}</Alert.Description>
-                    </Alert.Content>
-                </Alert>
-            ) : null}
+            {success ? <ThemedAlert status="success" title="Password updated" description={success} /> : null}
 
-            <Button variant="primary" onPress={() => void submit()} isDisabled={submitting}>
-                <Button.Label>{submitting ? 'Resetting...' : 'Reset password'}</Button.Label>
+            <Button variant="primary" onPress={() => void submit()} isDisabled={submitting || tokenMissing} className="h-12">
+                <Button.Label className="font-heading text-lg font-semibold">{submitting ? 'Resetting...' : 'Reset password'}</Button.Label>
             </Button>
 
             <Button variant="ghost" onPress={onBackToLogin}>

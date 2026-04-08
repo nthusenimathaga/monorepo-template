@@ -1,13 +1,15 @@
 import { useState } from 'react';
-import { Alert, Button, FieldError, Input, Label, TextField } from '@heroui/react';
+import { Button, Checkbox, FieldError, Input, Label, TextField } from '@heroui/react';
 import { validateLoginForm, hasAuthFormErrors, normalizeLoginInput } from '#/lib/api/auth/validation';
 import { getApiErrorMessage, logApiError } from '#/lib/api/core/errors';
 import { useAuth } from '../model/use-auth';
+import { ThemedAlert } from './themed-alert';
 
-export function LoginForm({ onSwitch, onForgotPassword }: { onSwitch: () => void; onForgotPassword?: () => void }) {
+export function LoginForm({ onSwitch, onForgotPassword }: { onSwitch?: () => void; onForgotPassword?: () => void }) {
     const { login } = useAuth();
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
+    const [rememberMe, setRememberMe] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const [submitting, setSubmitting] = useState(false);
     const [touched, setTouched] = useState({ email: false, password: false });
@@ -44,11 +46,11 @@ export function LoginForm({ onSwitch, onForgotPassword }: { onSwitch: () => void
     return (
         <form className="space-y-5" onSubmit={handleSubmit}>
             <TextField isRequired variant="secondary" isInvalid={Boolean(showEmailError)}>
-                <Label className="text-sm uppercase tracking-[0.12em] text-muted">Email</Label>
+                <Label className="text-base font-semibold text-foreground">Email Address</Label>
                 <Input
-                    className="h-11"
+                    className="h-12 border-border/90 bg-background"
                     type="email"
-                    placeholder="you@company.com"
+                    placeholder="Enter your email"
                     value={email}
                     autoComplete="email"
                     onBlur={() => setTouched((current) => ({ ...current, email: true }))}
@@ -62,11 +64,11 @@ export function LoginForm({ onSwitch, onForgotPassword }: { onSwitch: () => void
             </TextField>
 
             <TextField isRequired variant="secondary" isInvalid={Boolean(showPasswordError)}>
-                <Label className="text-sm uppercase tracking-[0.12em] text-muted">Password</Label>
+                <Label className="text-base font-semibold text-foreground">Password</Label>
                 <Input
-                    className="h-11"
+                    className="h-12 border-border/90 bg-background"
                     type="password"
-                    placeholder="••••••••"
+                    placeholder="Enter your password"
                     value={password}
                     autoComplete="current-password"
                     onBlur={() => setTouched((current) => ({ ...current, password: true }))}
@@ -79,27 +81,45 @@ export function LoginForm({ onSwitch, onForgotPassword }: { onSwitch: () => void
                 {showPasswordError ? <FieldError>{validationErrors.password}</FieldError> : null}
             </TextField>
 
-            {error ? (
-                <Alert status="danger">
-                    <Alert.Content>
-                        <Alert.Title>Sign in failed</Alert.Title>
-                        <Alert.Description>{error}</Alert.Description>
-                    </Alert.Content>
-                </Alert>
-            ) : null}
+            {error ? <ThemedAlert status="danger" title="Sign in failed" description={error} /> : null}
 
-            <div className="space-y-3 pt-2">
-                <Button variant="primary" isDisabled={submitting} className="w-full" onPress={() => void submit()}>
-                    {submitting ? 'Signing in...' : 'Sign in'}
+            <div className="space-y-4 pt-1">
+                <div className="flex items-center justify-between gap-3">
+                    <Checkbox
+                        id="remember-login"
+                        name="remember-login"
+                        variant="secondary"
+                        isSelected={rememberMe}
+                        onChange={(isSelected) => setRememberMe(isSelected)}
+                    >
+                        <Checkbox.Control>
+                            <Checkbox.Indicator />
+                        </Checkbox.Control>
+                        <Checkbox.Content>
+                            <Label className="text-sm text-muted">Remember me</Label>
+                        </Checkbox.Content>
+                    </Checkbox>
+                    {onForgotPassword ? (
+                        <button
+                            type="button"
+                            className="text-sm font-semibold text-accent hover:underline"
+                            onClick={onForgotPassword}
+                        >
+                            Forgot Password?
+                        </button>
+                    ) : null}
+                </div>
+
+                <Button type="submit" variant="primary" isDisabled={submitting} className="h-12 w-full text-xl font-semibold">
+                    {submitting ? 'Signing In...' : 'Sign In'}
                 </Button>
-                {onForgotPassword ? (
-                    <Button type="button" variant="ghost" className="w-full" onPress={onForgotPassword}>
-                        Forgot password?
-                    </Button>
-                ) : null}
-                <Button type="button" variant="ghost" className="w-full" onPress={onSwitch}>
-                    Need an account? Register
-                </Button>
+
+                <p className="text-center text-sm text-muted">
+                    Don&apos;t have an account?{' '}
+                    <button type="button" className="font-semibold text-accent hover:underline" onClick={() => onSwitch?.()}>
+                        Contact Sales
+                    </button>
+                </p>
             </div>
         </form>
     );

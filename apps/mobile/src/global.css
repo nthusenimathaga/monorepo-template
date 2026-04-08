@@ -7,7 +7,7 @@
 @layer theme {
 	:root {
 		@variant light {
-			--accent: oklch(69.28% 0.1833 49.95);
+			--accent: #000000;
 			--accent-foreground: oklch(99.11% 0 0);
 			--background: #F5F5F6;
 			--border: oklch(90.00% 0.0015 49.95);
@@ -18,7 +18,7 @@
 			--field-background: oklch(100.00% 0.0008 49.95);
 			--field-foreground: oklch(21.03% 0.0015 49.95);
 			--field-placeholder: oklch(55.17% 0.0030 49.95);
-			--focus: oklch(69.28% 0.1833 49.95);
+			--focus: #000000;
 			--foreground: oklch(21.03% 0.0015 49.95);
 			--muted: oklch(55.17% 0.0030 49.95);
 			--overlay: oklch(100.00% 0.0004 49.95);
@@ -39,7 +39,7 @@
 		}
 
 		@variant dark {
-			--accent: oklch(69.28% 0.1833 49.95);
+			--accent: #000000;
 			--accent-foreground: oklch(99.11% 0 0);
 			--background: #F5F5F6;
 			--border: oklch(28.00% 0.0015 49.95);
@@ -50,7 +50,7 @@
 			--field-background: oklch(21.03% 0.0030 49.95);
 			--field-foreground: oklch(99.11% 0.0015 49.95);
 			--field-placeholder: oklch(70.50% 0.0030 49.95);
-			--focus: oklch(69.28% 0.1833 49.95);
+			--focus: #000000;
 			--foreground: oklch(99.11% 0.0015 49.95);
 			--muted: oklch(70.50% 0.0030 49.95);
 			--overlay: oklch(21.03% 0.0030 49.95);
@@ -83,7 +83,7 @@
 	   They must be in @theme static (not @variant) to be resolvable at runtime.
 	   Concrete hex values are required because colorKit cannot parse color-mix(). */
 	--color-default-hover: #e6e6e6;
-	--color-accent-hover: #cc5f00;
+	--color-accent-hover: #1a1a1a;
 	--color-danger-hover: #c93e31;
 	--color-danger-soft-hover: rgba(226, 74, 59, 0.22);
 }

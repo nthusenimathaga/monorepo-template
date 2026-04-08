@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Text, View } from 'react-native';
-import { Alert, Button, Checkbox, FieldError, Input, Label, TextField } from 'heroui-native';
+import { Button, Checkbox, FieldError, Input, Label, TextField } from 'heroui-native';
 import { getApiErrorMessage, logApiError } from '../../../lib/api/core/errors';
 import {
     MIN_REGISTER_PASSWORD_LENGTH,
@@ -9,6 +9,7 @@ import {
     validateRegisterForm,
 } from '../../../lib/api/auth/validation';
 import { useAuth } from '../model/use-auth';
+import { ThemedAlert } from './themed-alert';
 
 export function RegisterForm() {
     const { register } = useAuth();
@@ -120,14 +121,7 @@ export function RegisterForm() {
                 </View>
             </View>
 
-            {error ? (
-                <Alert status="danger">
-                    <Alert.Content>
-                        <Alert.Title>Registration failed</Alert.Title>
-                        <Alert.Description>{error}</Alert.Description>
-                    </Alert.Content>
-                </Alert>
-            ) : null}
+            {error ? <ThemedAlert status="danger" title="Registration failed" description={error} /> : null}
 
             <Button variant="primary" onPress={() => void submit()} isDisabled={submitting}>
                 <Button.Label>{submitting ? 'Creating account...' : 'Create account'}</Button.Label>
