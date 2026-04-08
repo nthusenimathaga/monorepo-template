@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Button, Checkbox, Description, FieldError, Input, Label, TextField } from '@heroui/react';
+import { Eye, EyeOff } from 'lucide-react';
 import { getApiErrorMessage, logApiError } from '#/lib/api/core/errors';
 import {
     MIN_REGISTER_PASSWORD_LENGTH,
@@ -15,6 +16,7 @@ export function RegisterForm() {
     const [name, setName] = useState('');
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
+    const [isPasswordVisible, setIsPasswordVisible] = useState(false);
     const [agreedToTerms, setAgreedToTerms] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const [submitting, setSubmitting] = useState(false);
@@ -91,20 +93,30 @@ export function RegisterForm() {
 
             <TextField isRequired variant="secondary" isInvalid={Boolean(showPasswordError)}>
                 <Label className="text-sm uppercase tracking-[0.12em] text-muted">Password</Label>
-                <Input
-                    className="h-11"
-                    type="password"
-                    placeholder={`Minimum ${MIN_REGISTER_PASSWORD_LENGTH} characters`}
-                    value={password}
-                    autoComplete="new-password"
-                    onBlur={() => setTouched((current) => ({ ...current, password: true }))}
-                    onChange={(event) => {
-                        setPassword(event.target.value);
-                        setError(null);
-                    }}
-                    minLength={MIN_REGISTER_PASSWORD_LENGTH}
-                    required
-                />
+                <div className="relative">
+                    <Input
+                        className="h-11 pe-10"
+                        type={isPasswordVisible ? 'text' : 'password'}
+                        placeholder={`Minimum ${MIN_REGISTER_PASSWORD_LENGTH} characters`}
+                        value={password}
+                        autoComplete="new-password"
+                        onBlur={() => setTouched((current) => ({ ...current, password: true }))}
+                        onChange={(event) => {
+                            setPassword(event.target.value);
+                            setError(null);
+                        }}
+                        minLength={MIN_REGISTER_PASSWORD_LENGTH}
+                        required
+                    />
+                    <button
+                        type="button"
+                        className="absolute inset-y-0 end-3 inline-flex items-center text-muted transition-colors hover:text-foreground"
+                        onClick={() => setIsPasswordVisible((current) => !current)}
+                        aria-label={isPasswordVisible ? 'Hide password' : 'Show password'}
+                    >
+                        {isPasswordVisible ? <EyeOff size={18} /> : <Eye size={18} />}
+                    </button>
+                </div>
                 {showPasswordError ? <FieldError>{validationErrors.password}</FieldError> : null}
             </TextField>
 

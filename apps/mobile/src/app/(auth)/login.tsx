@@ -1,8 +1,6 @@
 import { Redirect, router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { Card } from 'heroui-native';
 import { Linking } from 'react-native';
-import { Pressable } from 'react-native';
 import { Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LoginForm, useAuth } from '../../features/auth';
@@ -26,36 +24,30 @@ export default function LoginPage() {
 
     return (
         <View className="flex-1 bg-background" style={{ paddingTop: insets.top, paddingBottom: insets.bottom }}>
-            <View className="px-5 pt-3">
-                <Pressable className="self-start" onPress={() => void Linking.openURL('https://bmsventurelabs.com')}>
-                    <Text className="font-sans text-sm font-semibold text-muted">‹ Back To Home</Text>
-                </Pressable>
-            </View>
-
-            <View className="flex-1 justify-center px-5 py-8">
-                <Card className="mx-auto w-full max-w-[360px] border border-border/80 bg-surface p-6 shadow-[0_18px_40px_rgba(17,24,39,0.12)]">
-                    <Card.Body className="p-6">
-                        <View className="items-center">
-                            <View className="mb-5 size-14 items-center justify-center bg-black">
+            <View className="flex-1 px-5 py-8">
+                <View className="mx-auto w-full max-w-[420px] flex-1 justify-center">
+                    <View className="mb-8">
+                        <View className="flex-row items-start gap-3">
+                            <View className="size-12 items-center justify-center rounded-xl bg-black">
                                 <View className="items-center">
-                                    <View className="h-3 w-4 rounded-t-full border-2 border-b-0 border-white" />
-                                    <View className="-mt-px h-3.5 w-6 rounded-sm border-2 border-white" />
+                                    <View className="h-2.5 w-3.5 rounded-t-full border-2 border-b-0 border-white" />
+                                    <View className="-mt-px h-3 w-5.5 rounded-sm border-2 border-white" />
                                 </View>
                             </View>
-                            <Card.Title className="text-center text-3xl font-display font-extrabold text-black capitalize tracking-tight">
-                                Client Portal
-                            </Card.Title>
-                            <Card.Description className="mt-2 text-sm text-muted">Sign in to access your dashboard</Card.Description>
+                            <View className="flex-1">
+                                <Text className="font-display text-3xl font-extrabold capitalize tracking-tight text-foreground">Client Portal</Text>
+                                <Text className="mt-1 font-sans text-sm text-muted">Sign in to access your dashboard</Text>
+                            </View>
                         </View>
 
-                        <View className="mt-6">
+                        <View className="mt-7">
                             <LoginForm
                                 onSwitch={() => void Linking.openURL('https://bmsventurelabs.com/contact')}
                                 onForgotPassword={() => router.replace('/forgot-password')}
                             />
                         </View>
-                    </Card.Body>
-                </Card>
+                    </View>
+                </View>
             </View>
             <StatusBar style="auto" />
         </View>

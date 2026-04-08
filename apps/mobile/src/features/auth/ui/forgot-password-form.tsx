@@ -53,7 +53,7 @@ export function ForgotPasswordForm({ onBackToLogin }: { onBackToLogin: () => voi
                         setEmail(value);
                         setError(null);
                     }}
-                    className="h-12 border border-border bg-background"
+                    className="h-12 border border-border text-foreground placeholder:text-muted"
                     placeholder="Enter your email"
                 />
                 {showEmailError ? <FieldError>{validationErrors.email}</FieldError> : null}

@@ -1,6 +1,8 @@
 import { useMemo, useState } from 'react';
-import { View } from 'react-native';
+import { Pressable, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { Button, FieldError, Input, Label, TextField } from 'heroui-native';
+import { withUniwind } from 'uniwind';
 import {
     MIN_REGISTER_PASSWORD_LENGTH,
     normalizeResetPasswordInput,
@@ -10,9 +12,13 @@ import { getApiErrorMessage, logApiError } from '../../../lib/api/core/errors';
 import { apiClient } from '../../../lib/api/client';
 import { ThemedAlert } from './themed-alert';
 
+const StyledIonicons = withUniwind(Ionicons);
+
 export function ResetPasswordForm({ token, onBackToLogin }: { token: string; onBackToLogin: () => void }) {
     const [password, setPassword] = useState('');
     const [confirmPassword, setConfirmPassword] = useState('');
+    const [isPasswordVisible, setIsPasswordVisible] = useState(false);
+    const [isConfirmPasswordVisible, setIsConfirmPasswordVisible] = useState(false);
     const [submitting, setSubmitting] = useState(false);
     const [touched, setTouched] = useState({ password: false, confirmPassword: false });
     const [error, setError] = useState<string | null>(null);
@@ -61,35 +67,63 @@ export function ResetPasswordForm({ token, onBackToLogin }: { token: string; onB
 
             <TextField isRequired isInvalid={Boolean(touched.password && validationErrors.password)}>
                 <Label className="font-sans text-base font-semibold text-foreground">New Password</Label>
-                <Input
-                    secureTextEntry
-                    value={password}
-                    autoComplete="password-new"
-                    onBlur={() => setTouched((current) => ({ ...current, password: true }))}
-                    onChangeText={(value) => {
-                        setPassword(value);
-                        setError(null);
-                    }}
-                    className="h-12 border border-border bg-background"
-                    placeholder={`Minimum ${MIN_REGISTER_PASSWORD_LENGTH} characters`}
-                />
+                <View className="w-full flex-row items-center">
+                    <Input
+                        secureTextEntry={!isPasswordVisible}
+                        value={password}
+                        autoComplete="password-new"
+                        onBlur={() => setTouched((current) => ({ ...current, password: true }))}
+                        onChangeText={(value) => {
+                            setPassword(value);
+                            setError(null);
+                        }}
+                        className="h-12 flex-1 border border-border bg-background pr-10"
+                        placeholder={`Minimum ${MIN_REGISTER_PASSWORD_LENGTH} characters`}
+                    />
+                    <Pressable
+                        className="absolute right-3.5 p-1"
+                        onPress={() => setIsPasswordVisible((current) => !current)}
+                        accessibilityRole="button"
+                        accessibilityLabel={isPasswordVisible ? 'Hide password' : 'Show password'}
+                    >
+                        <StyledIonicons
+                            name={isPasswordVisible ? 'eye-off-outline' : 'eye-outline'}
+                            size={18}
+                            className="text-muted"
+                        />
+                    </Pressable>
+                </View>
                 {touched.password && validationErrors.password ? <FieldError>{validationErrors.password}</FieldError> : null}
             </TextField>
 
             <TextField isRequired isInvalid={Boolean(touched.confirmPassword && validationErrors.confirmPassword)}>
                 <Label className="font-sans text-base font-semibold text-foreground">Confirm Password</Label>
-                <Input
-                    secureTextEntry
-                    value={confirmPassword}
-                    autoComplete="password-new"
-                    onBlur={() => setTouched((current) => ({ ...current, confirmPassword: true }))}
-                    onChangeText={(value) => {
-                        setConfirmPassword(value);
-                        setError(null);
-                    }}
-                    className="h-12 border border-border bg-background"
-                    placeholder="Re-enter your password"
-                />
+                <View className="w-full flex-row items-center">
+                    <Input
+                        secureTextEntry={!isConfirmPasswordVisible}
+                        value={confirmPassword}
+                        autoComplete="password-new"
+                        onBlur={() => setTouched((current) => ({ ...current, confirmPassword: true }))}
+                        onChangeText={(value) => {
+                            setConfirmPassword(value);
+                            setError(null);
+                        }}
+                        className="h-12 flex-1 border border-border bg-background pr-10"
+                        placeholder="Re-enter your password"
+                    />
+                    <Pressable
+                        className="absolute right-3.5 p-1"
+                        onPress={() => setIsConfirmPasswordVisible((current) => !current)}
+                        accessibilityRole="button"
+                        accessibilityLabel={isConfirmPasswordVisible ? 'Hide password' : 'Show password'}
+                    >
+                        <StyledIonicons
+                            name={isConfirmPasswordVisible ? 'eye-off-outline' : 'eye-outline'}
+                            size={18}
+                            className="text-muted"
+                        />
+                    </Pressable>
+                </View>
                 {touched.confirmPassword && validationErrors.confirmPassword ? (
                     <FieldError>{validationErrors.confirmPassword}</FieldError>
                 ) : null}

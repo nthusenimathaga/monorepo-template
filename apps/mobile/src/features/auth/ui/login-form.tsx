@@ -1,15 +1,20 @@
 import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { Button, Checkbox, FieldError, Input, Label, TextField } from 'heroui-native';
+import { withUniwind } from 'uniwind';
 import { validateLoginForm, hasAuthFormErrors, normalizeLoginInput } from '../../../lib/api/auth/validation';
 import { getApiErrorMessage, logApiError } from '../../../lib/api/core/errors';
 import { useAuth } from '../model/use-auth';
 import { ThemedAlert } from './themed-alert';
 
+const StyledIonicons = withUniwind(Ionicons);
+
 export function LoginForm({ onSwitch, onForgotPassword }: { onSwitch?: () => void; onForgotPassword?: () => void }) {
     const { login } = useAuth();
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
+    const [isPasswordVisible, setIsPasswordVisible] = useState(false);
     const [rememberMe, setRememberMe] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const [submitting, setSubmitting] = useState(false);
@@ -54,7 +59,7 @@ export function LoginForm({ onSwitch, onForgotPassword }: { onSwitch?: () => voi
                         setEmail(value);
                         setError(null);
                     }}
-                    className="h-12 border border-border bg-background"
+                    className="h-12 border border-border text-foreground placeholder:text-muted"
                     placeholder="Enter your email"
                 />
                 {showEmailError ? <FieldError>{validationErrors.email}</FieldError> : null}
@@ -62,18 +67,32 @@ export function LoginForm({ onSwitch, onForgotPassword }: { onSwitch?: () => voi
 
             <TextField isRequired isInvalid={Boolean(showPasswordError)}>
                 <Label className="font-sans text-base font-semibold text-foreground">Password</Label>
-                <Input
-                    secureTextEntry
-                    value={password}
-                    autoComplete="password"
-                    onBlur={() => setTouched((current) => ({ ...current, password: true }))}
-                    onChangeText={(value) => {
-                        setPassword(value);
-                        setError(null);
-                    }}
-                    className="h-12 border border-border bg-background"
-                    placeholder="Enter your password"
-                />
+                <View className="w-full flex-row items-center">
+                    <Input
+                        secureTextEntry={!isPasswordVisible}
+                        value={password}
+                        autoComplete="password"
+                        onBlur={() => setTouched((current) => ({ ...current, password: true }))}
+                        onChangeText={(value) => {
+                            setPassword(value);
+                            setError(null);
+                        }}
+                        className="h-12 flex-1 border border-border pr-10 text-foreground placeholder:text-muted"
+                        placeholder="Enter your password"
+                    />
+                    <Pressable
+                        className="absolute right-3.5 p-1"
+                        onPress={() => setIsPasswordVisible((current) => !current)}
+                        accessibilityRole="button"
+                        accessibilityLabel={isPasswordVisible ? 'Hide password' : 'Show password'}
+                    >
+                        <StyledIonicons
+                            name={isPasswordVisible ? 'eye-off-outline' : 'eye-outline'}
+                            size={18}
+                            className="text-muted"
+                        />
+                    </Pressable>
+                </View>
                 {showPasswordError ? <FieldError>{validationErrors.password}</FieldError> : null}
             </TextField>
 
@@ -102,7 +121,7 @@ export function LoginForm({ onSwitch, onForgotPassword }: { onSwitch?: () => voi
             <Text className="pt-2 text-center font-sans text-sm text-muted">
                 Don&apos;t have an account?{' '}
                 <Text className="font-semibold text-accent" onPress={() => onSwitch?.()}>
-                    Contact Sales
+                    Contact admin
                 </Text>
             </Text>
         </View>
