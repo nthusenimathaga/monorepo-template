@@ -1,10 +1,6 @@
-import { neon } from '@neondatabase/serverless';
-import { drizzle } from 'drizzle-orm/neon-http';
+import { createControlDb, type ControlDb } from '@neon-monorepo/db';
 import { env } from '../../config/env.js';
-import * as schema from './schema.js';
 
-const sql = neon(env.neon.controlDbUrl);
+export const controlDb = createControlDb(env.neon.controlDbUrl);
 
-export const controlDb = drizzle(sql, { schema });
-
-export type ControlDb = typeof controlDb;
+export type { ControlDb };

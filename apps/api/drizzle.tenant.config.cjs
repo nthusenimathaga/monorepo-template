@@ -6,7 +6,7 @@ const path = require('node:path');
 dotenv.config({ path: path.resolve(__dirname, '../../.env') });
 
 module.exports = defineConfig({
-    schema: './src/db/tenant/schema.ts',
+    schema: '../../packages/db/src/tenant/schema.ts',
     out: './drizzle/tenant',
     dialect: 'postgresql',
     dbCredentials: {

@@ -30,6 +30,8 @@
   "dependencies": {
     "@neondatabase/api-client": "^1.10.0",
     "@neondatabase/serverless": "^0.10.4",
+    "@neon-monorepo/db": "workspace:*",
+    "@neon-monorepo/sqs": "workspace:*",
     "bcrypt": "^5.1.1",
     "bullmq": "^5.25.6",
     "cors": "^2.8.5",

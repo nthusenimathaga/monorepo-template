@@ -1,0 +1,63 @@
+import dotenv from 'dotenv';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+
+// Load .env from monorepo root (three levels up from apps/worker/src/config)
+dotenv.config({ path: path.resolve(__dirname, '../../../../.env') });
+
+function requireEnv(key: string): string {
+    const value = process.env[key];
+    if (!value) {
+        throw new Error(`Missing required environment variable: ${key}`);
+    }
+    return value;
+}
+
+export const env = {
+    appName: process.env['APP_NAME'] || 'neon-monorepo',
+    nodeEnv: process.env['NODE_ENV'] || 'development',
+
+    // DB
+    neon: {
+        controlDbUrl: process.env['CONTROL_DB_URL'] || '',
+    },
+
+    encryption: {
+        tenantConnKey: process.env['TENANT_CONN_ENCRYPTION_KEY'] || '',
+    },
+
+    // AWS SQS
+    aws: {
+        region: process.env['AWS_REGION'] || 'us-east-1',
+        accessKeyId: process.env['AWS_ACCESS_KEY_ID'] || '',
+        secretAccessKey: process.env['AWS_SECRET_ACCESS_KEY'] || '',
+    },
+
+    sqs: {
+        workflowQueueUrl: process.env['SQS_WORKFLOW_QUEUE_URL'] || '',
+        workflowDlqUrl: process.env['SQS_WORKFLOW_DLQ_URL'] || '',
+    },
+
+    // Worker config
+    worker: {
+        concurrency: parseInt(process.env['WORKER_CONCURRENCY'] || '10', 10),
+        pollIntervalMs: parseInt(process.env['WORKER_POLL_INTERVAL_MS'] || '1000', 10),
+        stepTimeoutMs: parseInt(process.env['WORKER_STEP_TIMEOUT_MS'] || '300000', 10), // 5 min
+    },
+} as const;
+
+export type Env = typeof env;
+
+/**
+ * Call once at worker startup. Throws if any critical env var is missing.
+ */
+export function validateEnv(): void {
+    requireEnv('CONTROL_DB_URL');
+    requireEnv('TENANT_CONN_ENCRYPTION_KEY');
+    requireEnv('SQS_WORKFLOW_QUEUE_URL');
+    requireEnv('AWS_REGION');
+    // AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY can be omitted if using IAM role
+}

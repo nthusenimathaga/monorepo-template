@@ -1,0 +1,393 @@
+import { createControlDb, getTenantDb, tenantSchema } from '@neon-monorepo/db';
+import { sendWorkflowStepMessagesBatch } from '@neon-monorepo/sqs';
+import { and, eq } from 'drizzle-orm';
+import { logger } from './config/logger.js';
+import { env, validateEnv } from './config/env.js';
+import { pollWorkflowMessages, getDecryptedTenantConnString } from './sqs/consumer.js';
+import { executeStep } from './engine/step-executor.js';
+import { resolveNextSteps, isWorkflowComplete, getFinalWorkflowStatus } from './engine/dag-resolver.js';
+import type { WorkflowStepMessage } from '@neon-monorepo/sqs';
+import type { WorkflowDAG } from './types/workflow.js';
+
+type StepRunStatus = 'pending' | 'queued' | 'running' | 'completed' | 'failed' | 'skipped';
+
+/**
+ * Initialize worker and start polling SQS
+ */
+async function main() {
+    logger.info({ env: env.nodeEnv }, 'Starting workflow worker');
+
+    // Fail fast on missing critical env vars
+    validateEnv();
+
+    // Initialize control DB
+    const controlDb = createControlDb(env.neon.controlDbUrl);
+    logger.info('Control DB connection initialized');
+
+    // Start consuming messages (blocking poll loop)
+    await pollWorkflowMessages(async (message: WorkflowStepMessage) => {
+        await handleWorkflowStepMessage(message, controlDb);
+    });
+}
+
+/**
+ * Handle a single workflow step execution message
+ */
+async function handleWorkflowStepMessage(
+    message: WorkflowStepMessage,
+    controlDb: ReturnType<typeof createControlDb>,
+) {
+    const { tenantId, workflowRunId, stepKey, attempt, context } = message;
+
+    try {
+        // Resolve tenant DB connection via control DB
+        const connString = await getDecryptedTenantConnString(controlDb, tenantId);
+        if (!connString) {
+            logger.error({ tenantId }, 'Tenant connection string not found — skipping message');
+            return;
+        }
+
+        const tenantDb = getTenantDb(connString, tenantId);
+
+        // Load workflow run
+        const [workflowRun] = await tenantDb
+            .select()
+            .from(tenantSchema.workflowRuns)
+            .where(eq(tenantSchema.workflowRuns.id, workflowRunId))
+            .limit(1);
+
+        if (!workflowRun) {
+            logger.error({ workflowRunId }, 'Workflow run not found');
+            return;
+        }
+
+        // Guard: don't process a finished/cancelled run
+        if (['cancelled', 'completed', 'failed'].includes(workflowRun.status)) {
+            logger.warn({ workflowRunId, status: workflowRun.status }, 'Run is no longer active — skipping step');
+            if (workflowRun.status === 'cancelled') {
+                await skipOpenStepsForCancelledRun(tenantDb, workflowRunId);
+            }
+            return;
+        }
+
+        // Load DAG from versioned definition
+        const [workflowVersion] = await tenantDb
+            .select()
+            .from(tenantSchema.workflowVersions)
+            .where(eq(tenantSchema.workflowVersions.id, workflowRun.versionId))
+            .limit(1);
+
+        if (!workflowVersion) {
+            logger.error({ versionId: workflowRun.versionId }, 'Workflow version not found');
+            return;
+        }
+
+        const dag = workflowVersion.dag as unknown as WorkflowDAG;
+        const step = dag.steps.find((s) => s.id === stepKey);
+        if (!step) {
+            logger.error({ stepKey, workflowRunId }, 'Step not found in DAG');
+            return;
+        }
+
+        const [stepRun] = await tenantDb
+            .select()
+            .from(tenantSchema.workflowStepRuns)
+            .where(
+                and(
+                    eq(tenantSchema.workflowStepRuns.runId, workflowRunId),
+                    eq(tenantSchema.workflowStepRuns.stepKey, stepKey),
+                ),
+            )
+            .limit(1);
+
+        if (!stepRun) {
+            logger.warn({ workflowRunId, stepKey }, 'Step run not found — likely already finalized');
+            return;
+        }
+
+        // Ignore stale messages after retries have advanced attempt number.
+        if (attempt < stepRun.attempt) {
+            logger.warn(
+                { workflowRunId, stepKey, messageAttempt: attempt, currentAttempt: stepRun.attempt },
+                'Stale step message ignored',
+            );
+            return;
+        }
+
+        const startedAt = new Date();
+        const [claimedStepRun] = await tenantDb
+            .update(tenantSchema.workflowStepRuns)
+            .set({ status: 'running', startedAt })
+            .where(
+                and(
+                    eq(tenantSchema.workflowStepRuns.runId, workflowRunId),
+                    eq(tenantSchema.workflowStepRuns.stepKey, stepKey),
+                    eq(tenantSchema.workflowStepRuns.attempt, attempt),
+                    eq(tenantSchema.workflowStepRuns.status, 'queued'),
+                ),
+            )
+            .returning({
+                attempt: tenantSchema.workflowStepRuns.attempt,
+                maxAttempts: tenantSchema.workflowStepRuns.maxAttempts,
+            });
+
+        if (!claimedStepRun) {
+            logger.warn(
+                {
+                    workflowRunId,
+                    stepKey,
+                    messageAttempt: attempt,
+                    currentAttempt: stepRun.attempt,
+                    currentStatus: stepRun.status,
+                },
+                'Workflow step message skipped because the step is no longer claimable',
+            );
+            return;
+        }
+
+        await tenantDb
+            .update(tenantSchema.workflowRuns)
+            .set({ status: 'running', startedAt: workflowRun.startedAt ?? startedAt })
+            .where(eq(tenantSchema.workflowRuns.id, workflowRunId));
+
+        // Execute step
+        const result = await executeStep(step, context);
+        const stepStatus: StepRunStatus = result.success ? 'completed' : 'failed';
+        const now = new Date();
+
+        const maxAttempts = step.maxAttempts ?? claimedStepRun.maxAttempts ?? 3;
+
+        if (!result.success && attempt < maxAttempts) {
+            const nextAttempt = attempt + 1;
+            const retryDelayMs = getRetryBackoffMs(step, attempt);
+
+            await Promise.all([
+                tenantDb
+                    .update(tenantSchema.workflowStepRuns)
+                    .set({
+                        status: 'queued',
+                        error: result.error ?? null,
+                        attempt: nextAttempt,
+                        maxAttempts,
+                        startedAt: null,
+                        completedAt: null,
+                    })
+                    .where(
+                        and(
+                            eq(tenantSchema.workflowStepRuns.runId, workflowRunId),
+                            eq(tenantSchema.workflowStepRuns.stepKey, stepKey),
+                            eq(tenantSchema.workflowStepRuns.attempt, attempt),
+                            eq(tenantSchema.workflowStepRuns.status, 'running'),
+                        ),
+                    ),
+                tenantDb.insert(tenantSchema.workflowLogs).values({
+                    runId: workflowRunId,
+                    level: 'warn',
+                    message: `Step "${stepKey}" failed on attempt ${attempt}. Retrying attempt ${nextAttempt} in ${retryDelayMs}ms`,
+                    metadata: result.error ?? null,
+                }),
+                sendWorkflowStepMessagesBatch(
+                    [
+                        {
+                            tenantId,
+                            workflowRunId,
+                            stepKey,
+                            stepType: step.type,
+                            attempt: nextAttempt,
+                            context,
+                            delaySeconds: Math.min(Math.ceil(retryDelayMs / 1000), 900),
+                        },
+                    ],
+                    env.sqs.workflowQueueUrl,
+                ),
+            ]);
+
+            logger.warn(
+                { workflowRunId, stepKey, attempt, nextAttempt, retryDelayMs },
+                'Step failed and was scheduled for retry',
+            );
+            return;
+        }
+
+        // Persist result and log in parallel
+        await Promise.all([
+            tenantDb
+                .update(tenantSchema.workflowStepRuns)
+                .set({ status: stepStatus, output: result.output ?? null, error: result.error ?? null, completedAt: now, attempt })
+                .where(
+                    and(
+                        eq(tenantSchema.workflowStepRuns.runId, workflowRunId),
+                        eq(tenantSchema.workflowStepRuns.stepKey, stepKey),
+                        eq(tenantSchema.workflowStepRuns.attempt, attempt),
+                        eq(tenantSchema.workflowStepRuns.status, 'running'),
+                    ),
+                ),
+            tenantDb.insert(tenantSchema.workflowLogs).values({
+                runId: workflowRunId,
+                level: result.success ? 'info' : 'error',
+                message: result.success
+                    ? `Step "${stepKey}" completed`
+                    : `Step "${stepKey}" failed: ${result.error?.message}`,
+                metadata: result.error ?? result.output ?? null,
+            }),
+        ]);
+
+        if (!result.success) {
+            logger.error({ stepKey, workflowRunId, error: result.error }, 'Step failed — marking run as failed');
+            await tenantDb
+                .update(tenantSchema.workflowRuns)
+                .set({ status: 'failed', completedAt: now })
+                .where(eq(tenantSchema.workflowRuns.id, workflowRunId));
+            return;
+        }
+
+        // Merge step output into shared context
+        const updatedContext = {
+            ...(workflowRun.context as Record<string, unknown>),
+            [stepKey]: result.output ?? {},
+        };
+
+        // Load all finished step statuses for DAG resolution
+        const finishedSteps = await tenantDb
+            .select({ stepKey: tenantSchema.workflowStepRuns.stepKey, status: tenantSchema.workflowStepRuns.status })
+            .from(tenantSchema.workflowStepRuns)
+            .where(eq(tenantSchema.workflowStepRuns.runId, workflowRunId));
+
+        const activeOrFinishedStepIds = new Set(finishedSteps.map((s) => s.stepKey));
+
+        const completedStepIds = new Set(
+            finishedSteps.filter((s) => s.status === 'completed').map((s) => s.stepKey),
+        );
+        const failedStepIds = new Set(
+            finishedSteps.filter((s) => s.status === 'failed').map((s) => s.stepKey),
+        );
+
+        const skippedStepIds = new Set(
+            finishedSteps.filter((s) => s.status === 'skipped').map((s) => s.stepKey),
+        );
+
+        const blockedStepIds = collectBlockedStepsFromContext(updatedContext);
+
+        const { nextSteps, skippedStepKeys } = resolveNextSteps(
+            dag,
+            activeOrFinishedStepIds,
+            completedStepIds,
+            failedStepIds,
+            skippedStepIds,
+            blockedStepIds,
+        );
+
+        if (skippedStepKeys.length > 0) {
+            await tenantDb.insert(tenantSchema.workflowStepRuns).values(
+                skippedStepKeys.map((id) => ({
+                    runId: workflowRunId,
+                    stepKey: id,
+                    stepType: dag.steps.find((s) => s.id === id)?.type ?? 'condition',
+                    status: 'skipped' as const,
+                    attempt: 1,
+                    maxAttempts: 1,
+                    completedAt: now,
+                })),
+            );
+            skippedStepKeys.forEach((id) => skippedStepIds.add(id));
+        }
+
+        if (nextSteps.length > 0) {
+            // Create step_run rows and enqueue to SQS in parallel
+            await Promise.all([
+                tenantDb.insert(tenantSchema.workflowStepRuns).values(
+                    nextSteps.map((s) => ({
+                        runId: workflowRunId,
+                        stepKey: s.id,
+                        stepType: s.type,
+                        status: 'queued' as const,
+                        maxAttempts: s.maxAttempts ?? 3,
+                    })),
+                ),
+                sendWorkflowStepMessagesBatch(
+                    nextSteps.map((s) => ({
+                        tenantId,
+                        workflowRunId,
+                        stepKey: s.id,
+                        stepType: s.type,
+                        attempt: 1,
+                        context: updatedContext,
+                    })),
+                    env.sqs.workflowQueueUrl,
+                ),
+            ]);
+            logger.info({ count: nextSteps.length, workflowRunId }, 'Enqueued next workflow steps');
+        }
+
+        if (isWorkflowComplete(dag, completedStepIds, failedStepIds, skippedStepIds)) {
+            const finalStatus = getFinalWorkflowStatus(failedStepIds);
+            await tenantDb
+                .update(tenantSchema.workflowRuns)
+                .set({ status: finalStatus, completedAt: now, context: updatedContext })
+                .where(eq(tenantSchema.workflowRuns.id, workflowRunId));
+            logger.info({ workflowRunId, status: finalStatus }, 'Workflow run completed');
+        } else {
+            await tenantDb
+                .update(tenantSchema.workflowRuns)
+                .set({ context: updatedContext })
+                .where(eq(tenantSchema.workflowRuns.id, workflowRunId));
+        }
+    } catch (error) {
+        logger.error({ workflowRunId, stepKey, error }, 'Unhandled error processing workflow step');
+        throw error; // re-throw so SQS consumer leaves message in queue for retry
+    }
+}
+
+function getRetryBackoffMs(step: WorkflowDAG['steps'][number], attempt: number): number {
+    const base = step.backoffMs ?? 1000;
+    const exponential = base * Math.pow(2, Math.max(attempt - 1, 0));
+    return Math.min(exponential, 900_000);
+}
+
+function collectBlockedStepsFromContext(context: Record<string, unknown>): Set<string> {
+    const blocked = new Set<string>();
+    for (const value of Object.values(context)) {
+        if (!value || typeof value !== 'object') continue;
+        const maybeSkip = (value as Record<string, unknown>)['__skipSteps'];
+        if (!Array.isArray(maybeSkip)) continue;
+        for (const stepId of maybeSkip) {
+            if (typeof stepId === 'string' && stepId.length > 0) {
+                blocked.add(stepId);
+            }
+        }
+    }
+    return blocked;
+}
+
+async function skipOpenStepsForCancelledRun(
+    tenantDb: ReturnType<typeof getTenantDb>,
+    workflowRunId: string,
+): Promise<void> {
+    await tenantDb
+        .update(tenantSchema.workflowStepRuns)
+        .set({ status: 'skipped', completedAt: new Date() })
+        .where(
+            and(
+                eq(tenantSchema.workflowStepRuns.runId, workflowRunId),
+                eq(tenantSchema.workflowStepRuns.status, 'queued'),
+            ),
+        );
+}
+
+/**
+ * Graceful shutdown
+ */
+const shutdown = async () => {
+    logger.info('Shutting down workflow worker...');
+    process.exit(0);
+};
+
+process.on('SIGTERM', shutdown);
+process.on('SIGINT', shutdown);
+
+// Start worker
+main().catch((error) => {
+    logger.error({ error }, 'Worker startup failed');
+    console.error('Worker startup raw error:', error);
+    process.exit(1);
+});

@@ -55,6 +55,12 @@ export const env = {
     bulksmsTokenSecret: process.env['BULKSMS_TOKEN_SECRET'] || '',
     from: process.env['BULKSMS_FROM_NUMBER'] || undefined,
   },
+
+  sqs: {
+    region: process.env['AWS_REGION'] || 'us-east-1',
+    workflowQueueUrl: process.env['SQS_WORKFLOW_QUEUE_URL'] || '',
+    workflowDlqUrl: process.env['SQS_WORKFLOW_DLQ_URL'] || '',
+  },
 } as const;
 
 export type Env = typeof env;

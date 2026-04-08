@@ -29,6 +29,13 @@
       "when": 1775559000000,
       "tag": "0003_swift_nova",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1775562600000,
+      "tag": "0004_fair_queue_step_claims",
+      "breakpoints": true
     }
   ]
 }

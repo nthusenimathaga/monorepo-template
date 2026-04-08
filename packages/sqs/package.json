@@ -1,0 +1,25 @@
+{
+    "name": "@neon-monorepo/sqs",
+    "version": "0.0.0",
+    "private": true,
+    "type": "module",
+    "exports": {
+        ".": "./dist/index.js"
+    },
+    "files": [
+        "dist"
+    ],
+    "scripts": {
+        "build": "tsup",
+        "clean": "rm -rf dist .turbo",
+        "check-types": "tsc --noEmit"
+    },
+    "dependencies": {
+        "@aws-sdk/client-sqs": "^3.600.0"
+    },
+    "devDependencies": {
+        "@neon-monorepo/typescript-config": "workspace:*",
+        "typescript": "^5.7.2",
+        "tsup": "^8.3.5"
+    }
+}

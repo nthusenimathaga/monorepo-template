@@ -15,7 +15,7 @@ Provide a repeatable setup flow for:
 - API: Express + Drizzle + Neon + BullMQ
 - Web: TanStack Start + HeroUI React
 - Mobile: Expo Router + HeroUI Native + Uniwind
-- Shared SDK: packages/api-client
+- API clients: app-local implementations in web and mobile (`src/lib/api`)
 
 ## Current App Status (2026-04-07)
 
@@ -32,7 +32,6 @@ Provide a repeatable setup flow for:
 - apps/api: backend, queues, workers, schemas
 - apps/web: web app
 - apps/mobile: mobile app
-- packages/api-client: shared API client used by web and mobile
 - docs: design principles and process docs
 
 ## Prerequisites
@@ -131,14 +130,15 @@ docker ps
 - apps/api/src/db/control/schema.ts: control plane schema
 - apps/api/src/db/tenant/schema.ts: tenant schema baseline
 - apps/api/src/workers: async provisioning and migration execution
-- packages/api-client/src: client used by web + mobile
+- apps/web/src/lib/api: web API client implementation
+- apps/mobile/src/lib/api: mobile API client implementation
 - apps/web/src/features and apps/mobile/src/features: domain feature boundaries
 
 ## Safe Change Strategy
 
 1. Start with shared types/contracts if API surface changes.
 2. Update API route + validation + service logic.
-3. Update shared api-client if endpoint contract changes.
+3. Update web and mobile app API clients if endpoint contract changes.
 4. Update web/mobile feature modules that consume the contract.
 5. Run lint and type-check before finishing.
 
@@ -154,7 +154,7 @@ pnpm build
 
 - Missing root .env values causes API boot failure.
 - Workers not running means async tenant provisioning and schema migration jobs do not complete.
-- API contract changes without updating packages/api-client can break both web and mobile.
+- API contract changes without updating web/mobile app clients can break both frontends.
 - Tenant-scoped actions require x-tenant-id context and valid auth tokens.
 
 ## Definition of Ready for New Feature Work

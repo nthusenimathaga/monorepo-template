@@ -9,6 +9,7 @@ import { authRouter } from './routes/auth.js';
 import { tenantsRouter } from './routes/tenants.js';
 import { authMiddleware } from './middleware/auth.middleware.js';
 import { tenantMiddleware } from './middleware/tenant.middleware.js';
+import { workflowsRouter } from './routes/workflows.js';
 import type { Request, Response, NextFunction } from 'express';
 import crypto from 'node:crypto';
 
@@ -87,6 +88,7 @@ export function createApp(): express.Express {
 
   // Tenant-scoped API routes (requires active tenant)
   app.use('/api', apiLimiter, authMiddleware, tenantMiddleware);
+  app.use('/api/workflows', apiLimiter, authMiddleware, tenantMiddleware, workflowsRouter);
 
   // 404 handler
   app.use((req: Request, res: Response) => {

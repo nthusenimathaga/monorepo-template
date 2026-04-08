@@ -6,7 +6,13 @@ This playbook captures best practices already present in this repository so futu
 
 - API foundations are active: auth lifecycle endpoints, tenant context resolution, and tenant event/migration routes.
 - Async tenant operations run through BullMQ queues and workers.
-- Web and mobile are both wired around the shared API client contract.
+- Web and mobile each keep their own API client implementation under `lib/api`, using the same endpoint contracts.
+- Workflow execution worker supports Phase 3 and 4 runtime capabilities:
+- Parallel step fan-out for DAG branches
+- Condition step branching
+- Retry with exponential backoff
+- Cancellation-safe execution
+- AI agent step execution via provider integration
 - Both app entry routes are login-first:
 - Web `/` redirects to `/auth/login`.
 - Mobile `/` redirects to `/login`.
@@ -21,8 +27,8 @@ This playbook captures best practices already present in this repository so futu
 - Control DB: global platform data (users, tenants, sessions, memberships, events).
 - Tenant DB: tenant-scoped product data.
 
-3. Treat packages/api-client as the contract boundary.
-- If API response/request shapes change, update shared client and consumers together.
+3. Treat API contracts as the boundary.
+- If API response/request shapes change, update both app clients and affected consumers together.
 
 4. Preserve async workflow design.
 - Long-running operations should use queues/workers, not blocking request paths.
@@ -45,8 +51,8 @@ This playbook captures best practices already present in this repository so futu
 
 ### Shared Contract Pattern
 
-- packages/api-client holds typed request/response logic
-- Web and mobile should consume this package, not duplicate fetch logic
+- Contract types and request/response logic live in each app client (`apps/web/src/lib/api` and `apps/mobile/src/lib/api`).
+- Keep request/response shapes aligned between web and mobile whenever API contracts change.
 
 ## Feature Implementation Workflow
 
@@ -59,8 +65,8 @@ This playbook captures best practices already present in this repository so futu
 - Add/adjust route behavior
 - Enforce auth and tenant permissions where needed
 
-3. Update shared API client.
-- Add typed method and payload types
+3. Update app API clients.
+- Add typed method and payload types in both web and mobile clients
 - Keep error handling consistent with existing ApiError behavior
 
 4. Update consumers.
@@ -90,7 +96,7 @@ pnpm build
 - For tenant-wide schema evolution, use existing migration queue/worker flow where applicable.
 
 3. Avoid hidden coupling.
-- If schema changes impact API payloads, update packages/api-client immediately.
+- If schema changes impact API payloads, update both app API clients immediately.
 
 ## API Security and Context Rules
 
@@ -103,7 +109,7 @@ pnpm build
 
 - Domain-modular implementation (no unnecessary monolithic files)
 - Validation + auth + permissions in place where needed
-- Shared API client updated for contract changes
+- Web and mobile API clients updated for contract changes
 - Web/mobile consumers updated if affected
 - Lint, type-check, and build pass
 - README/docs updated if behavior or setup changed
