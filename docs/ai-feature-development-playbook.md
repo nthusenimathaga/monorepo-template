@@ -2,20 +2,21 @@
 
 This playbook captures best practices already present in this repository so future features stay consistent and maintainable.
 
-## Current Product Snapshot (2026-04-07)
+## Current Product Snapshot
 
-- API foundations are active: auth lifecycle endpoints, tenant context resolution, and tenant event/migration routes.
-- Async tenant operations run through BullMQ queues and workers.
-- Web and mobile each keep their own API client implementation under `lib/api`, using the same endpoint contracts.
-- Workflow execution worker supports Phase 3 and 4 runtime capabilities:
-- Parallel step fan-out for DAG branches
-- Condition step branching
-- Retry with exponential backoff
-- Cancellation-safe execution
-- AI agent step execution via provider integration
+- API foundations are active: full auth lifecycle, tenant context resolution, and tenant event/migration routes.
+- Async tenant operations (provisioning, schema migrations, email, SMS) run through BullMQ queues and workers inside the API process.
+- Web and mobile each keep their own API client implementation under `src/lib/api`, using the same endpoint contracts.
+- Workflow execution worker (`apps/worker`) supports:
+  - Parallel step fan-out for DAG branches
+  - Condition step branching via `__skipSteps` output
+  - Retry with exponential backoff (SQS DLQ after max receives)
+  - Cancellation-safe execution
+  - AI agent step execution
+  - Delay steps
 - Both app entry routes are login-first:
-- Web `/` redirects to `/auth/login`.
-- Mobile `/` redirects to `/login`.
+  - Web `/` redirects to `/auth/login`.
+  - Mobile `/` redirects to `/login`.
 
 ## Core Engineering Principles
 
@@ -24,35 +25,43 @@ This playbook captures best practices already present in this repository so futu
 - Keep routing, validation, service logic, and data access separated.
 
 2. Respect control-plane vs tenant-plane boundaries.
-- Control DB: global platform data (users, tenants, sessions, memberships, events).
-- Tenant DB: tenant-scoped product data.
+- Control DB (`packages/db/src/control/schema.ts`): global platform data (users, tenants, sessions, memberships, events).
+- Tenant DB (`packages/db/src/tenant/schema.ts`): tenant-scoped product data (workflows, runs, steps, projects, templates).
+- Canonical schemas live in `packages/db`. The re-exports in `apps/api/src/db/*/schema.ts` are thin pass-throughs.
 
 3. Treat API contracts as the boundary.
-- If API response/request shapes change, update both app clients and affected consumers together.
+- If API response/request shapes change, update both `apps/web/src/lib/api` and `apps/mobile/src/lib/api` clients together.
+- There is no shared `packages/api-client` package — each app owns its own typed client.
 
 4. Preserve async workflow design.
-- Long-running operations should use queues/workers, not blocking request paths.
+- BullMQ (Redis-backed): tenant provisioning, schema migrations, email, SMS.
+- SQS (`apps/worker`): workflow step execution — use this for any long-running DAG work.
 
 ## Existing Patterns To Reuse
 
 ### API Pattern
 
-- Route files in apps/api/src/routes
-- Input validation in apps/api/src/validation
-- Cross-cutting concerns in middleware
-- Shared business logic in services or utils
-- Persistent models in Drizzle schemas
+- Route files in `apps/api/src/routes/`
+- Input validation in `apps/api/src/validation/` (Zod schemas)
+- Cross-cutting concerns in `apps/api/src/middleware/`
+- Business logic in `apps/api/src/services/`
+- DB schemas (canonical) in `packages/db/src/control/schema.ts` and `packages/db/src/tenant/schema.ts`
+- BullMQ queue definitions in `apps/api/src/queues/`
+- BullMQ workers in `apps/api/src/workers/`
 
 ### Frontend Pattern
 
-- Domain-first grouping in apps/web/src/features and apps/mobile/src/features
-- Auth state and token handling in feature model + lib/api token store
+- Domain-first grouping in `apps/web/src/features/` and `apps/mobile/src/features/`
+- Auth state and token handling in feature model + `src/lib/api` token store
+  - Web: refresh token stored in `localStorage` via `webTokenStore`
+  - Mobile: refresh token stored in OS keychain via `mobileTokenStore` (expo-secure-store)
 - Keep UI components in feature ui folders, not mixed with transport code
 
 ### Shared Contract Pattern
 
 - Contract types and request/response logic live in each app client (`apps/web/src/lib/api` and `apps/mobile/src/lib/api`).
-- Keep request/response shapes aligned between web and mobile whenever API contracts change.
+- Keep request/response shapes and error handling (`ApiError`) aligned between web and mobile whenever API contracts change.
+- `WorkflowStepMessage` type and SQS utilities are shared via `@neon-monorepo/sqs`.
 
 ## Feature Implementation Workflow
 
@@ -88,15 +97,17 @@ pnpm build
 ## Data Change Guidelines
 
 1. Choose the correct schema location.
-- apps/api/src/db/control/schema.ts for platform data
-- apps/api/src/db/tenant/schema.ts for tenant product data
+   - `packages/db/src/control/schema.ts` for platform/infrastructure data (users, tenants, sessions)
+   - `packages/db/src/tenant/schema.ts` for tenant product data (workflows, projects, templates)
 
 2. Keep migration flow explicit.
-- Generate migrations using existing Drizzle scripts.
-- For tenant-wide schema evolution, use existing migration queue/worker flow where applicable.
+   - Generate control DB migrations: `pnpm --filter @neon-monorepo/api db:generate:control`
+   - Apply control DB migrations: `pnpm db:migrate:control`
+   - Generate tenant DB migrations: `pnpm --filter @neon-monorepo/api db:generate:tenant`
+   - Apply to all active tenants: `POST /tenants/migrate` → BullMQ schema-migrate worker runs Drizzle migrations across all tenant DBs with concurrency 5.
 
 3. Avoid hidden coupling.
-- If schema changes impact API payloads, update both app API clients immediately.
+   - If schema changes impact API payloads, update both app API clients immediately.
 
 ## API Security and Context Rules
 

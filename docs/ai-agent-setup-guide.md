@@ -12,27 +12,36 @@ Provide a repeatable setup flow for:
 ## Stack Snapshot
 
 - Monorepo: Turborepo + pnpm workspaces
-- API: Express + Drizzle + Neon + BullMQ
-- Web: TanStack Start + HeroUI React
-- Mobile: Expo Router + HeroUI Native + Uniwind
+- API: Express + Drizzle ORM + Neon Postgres + BullMQ + Redis
+- Web: TanStack Router + HeroUI v3 React + Tailwind CSS v4 + Vite
+- Mobile: Expo 54 + Expo Router v6 + HeroUI Native + Uniwind
+- Workflow worker: Node.js SQS long-poll consumer (`apps/worker`)
 - API clients: app-local implementations in web and mobile (`src/lib/api`)
+- Shared packages: `@neon-monorepo/db` (schemas + DB factories), `@neon-monorepo/sqs` (SQS client + types)
 
-## Current App Status (2026-04-07)
+## Current App Status
 
 - API auth endpoints are implemented and token rotation flow is active.
-- Tenant provisioning and tenant schema migration are job-driven via queues/workers.
-- Web has auth + dashboard route flow active.
+- Tenant provisioning and schema migration are job-driven via BullMQ queues/workers.
+- Email (Resend) and SMS (BulkSMS) workers are scaffolded.
+- SQS workflow worker executes DAG steps with condition branching, parallel fan-out, delays, retries, and AI agent steps.
+- Web has auth + dashboard + workflow management route flow active.
 - Mobile has auth route flow active.
 - Entry route behavior is login-first on both clients:
-- Web `/` redirects to `/auth/login`.
-- Mobile `/` redirects to `/login`.
+  - Web `/` redirects to `/auth/login`.
+  - Mobile `/` redirects to `/login`.
 
 ## Workspace Layout
 
-- apps/api: backend, queues, workers, schemas
-- apps/web: web app
-- apps/mobile: mobile app
-- docs: design principles and process docs
+```
+apps/api        — Express backend, BullMQ queues + workers
+apps/web        — TanStack Router SPA
+apps/mobile     — Expo Router mobile app
+apps/worker     — SQS workflow execution worker
+packages/db     — Drizzle schemas + control/tenant DB client factories
+packages/sqs    — AWS SQS client + WorkflowStepMessage types
+docs/           — Design principles and process docs
+```
 
 ## Prerequisites
 
@@ -55,11 +64,14 @@ pnpm install
 cp .env.example .env
 ```
 
-3. Fill required values in .env.
-- NEON_API_KEY
-- CONTROL_DB_URL
-- TENANT_CONN_ENCRYPTION_KEY
-- JWT_ACCESS_SECRET
+3. Fill required values in `.env`:
+   - `NEON_API_KEY`
+   - `CONTROL_DB_URL`
+   - `TENANT_CONN_ENCRYPTION_KEY` (64 hex chars — `openssl rand -hex 32`)
+   - `JWT_ACCESS_SECRET` (`openssl rand -hex 32`)
+   - `RESEND_API_KEY` + `RESEND_FROM_EMAIL`
+   - `BULKSMS_TOKEN_ID` + `BULKSMS_TOKEN_SECRET`
+   - `SQS_WORKFLOW_QUEUE_URL`
 
 4. Start Redis.
 
@@ -67,45 +79,34 @@ cp .env.example .env
 docker-compose up -d
 ```
 
-5. Push control schema.
-
-```bash
-pnpm --filter @neon-monorepo/api db:push:control
-```
-
-6. Generate tenant migrations.
-
-```bash
-pnpm --filter @neon-monorepo/api db:generate:tenant
-```
-
-7. Start local services.
-
-```bash
-pnpm dev:api
-pnpm dev:worker:provision
-pnpm dev:worker:migrate
-pnpm dev:web
-pnpm dev:mobile
-```
-
-Optional single command for all apps:
+5. Start local services (`predev:all` runs control DB migrations automatically).
 
 ```bash
 pnpm dev:all
 ```
 
+Or individually:
+
+```bash
+pnpm dev:api
+pnpm dev:worker:provision
+pnpm dev:worker:migrate
+pnpm dev:worker:execute
+pnpm dev:web
+pnpm dev:mobile
+```
+
 ## Environment Contract
 
-Root .env drives API runtime. Frontend runtimes use app-specific public variables.
+Root `.env` drives API runtime. Frontend runtimes use app-specific public variables.
 
-- API reads root .env via apps/api/src/config/env.ts
-- Web reads VITE_API_BASE_URL in apps/web/src/config/env.ts
-- Mobile reads EXPO_PUBLIC_API_BASE_URL in apps/mobile/src/config/env.ts
+- API reads root `.env` via `apps/api/src/config/env.ts`
+- Web reads `VITE_API_BASE_URL` in `apps/web/src/config/env.ts`
+- Mobile reads `EXPO_PUBLIC_API_BASE_URL` in `apps/mobile/src/config/env.ts`
 
 Recommended local defaults:
-- API: http://localhost:4000
-- Web: http://localhost:3000
+- API: `http://localhost:4000`
+- Web: `http://localhost:3000`
 
 ## Quick Health Verification
 
@@ -125,14 +126,34 @@ docker ps
 
 ## High-Signal Files For AI Agents
 
-- apps/api/src/app.ts: middleware and route wiring
-- apps/api/src/routes: route-level behavior
-- apps/api/src/db/control/schema.ts: control plane schema
-- apps/api/src/db/tenant/schema.ts: tenant schema baseline
-- apps/api/src/workers: async provisioning and migration execution
-- apps/web/src/lib/api: web API client implementation
-- apps/mobile/src/lib/api: mobile API client implementation
-- apps/web/src/features and apps/mobile/src/features: domain feature boundaries
+### API
+- `apps/api/src/app.ts` — middleware and route wiring
+- `apps/api/src/routes/` — route-level behavior
+- `apps/api/src/workers/` — BullMQ async workers (provision, migrate, email, SMS)
+- `apps/api/src/queues/` — BullMQ queue definitions
+- `apps/api/src/services/` — business logic (auth context, tenant, workflow trigger)
+- `apps/api/src/middleware/` — auth, tenant resolution, permission checks
+- `apps/api/src/config/env.ts` — environment config
+
+### Database Schemas (canonical location)
+- `packages/db/src/control/schema.ts` — control DB tables (users, tenants, sessions, memberships)
+- `packages/db/src/tenant/schema.ts` — tenant DB tables (workflows, runs, steps, projects, templates)
+- `packages/db/src/control/index.ts` — `createControlDb()` factory
+- `packages/db/src/tenant/index.ts` — `getTenantDb()` LRU-cached factory
+
+### SQS
+- `packages/sqs/src/` — SQS client, producer, and `WorkflowStepMessage` type
+
+### Workflow Worker
+- `apps/worker/src/index.ts` — main poll + dispatch loop
+- `apps/worker/src/sqs/consumer.ts` — SQS long-poll
+- `apps/worker/src/engine/dag-resolver.ts` — DAG step resolution logic
+- `apps/worker/src/engine/step-executor.ts` — step type handlers
+
+### Clients
+- `apps/web/src/lib/api/` — web API client (access token in memory, refresh in localStorage)
+- `apps/mobile/src/lib/api/` — mobile API client (refresh token in SecureStore/keychain)
+- `apps/web/src/features/` and `apps/mobile/src/features/` — domain feature boundaries
 
 ## Safe Change Strategy
 
