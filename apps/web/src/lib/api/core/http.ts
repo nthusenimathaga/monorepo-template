@@ -21,6 +21,7 @@ export class HttpClient {
             headers: buildHeaders(options),
             body: options?.body !== undefined ? JSON.stringify(options.body) : undefined,
             signal: options?.signal,
+            credentials: 'include',
         });
     }
 

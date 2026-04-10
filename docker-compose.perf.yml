@@ -1,0 +1,35 @@
+# Docker Compose Override for Even Higher Performance
+# Usage: docker-compose -f docker-compose.yml -f docker-compose.perf.yml up -d
+#
+# This file overrides the base settings with more aggressive tuning:
+# - WORKER_CONCURRENCY: 75 (very high, monitor DB closely)
+# - WORKER_POLL_INTERVAL_MS: 100 (very low, tight polling)
+#
+# WARNINGS:
+# - Monitor DB and SQS metrics closely
+# - May cause DB connection pool exhaustion
+# - May cause SQS rate limiting
+# - Start conservative, increase gradually
+
+version: '3.8'
+
+services:
+  worker-1:
+    environment:
+      - WORKER_CONCURRENCY=75
+      - WORKER_POLL_INTERVAL_MS=100
+
+  worker-2:
+    environment:
+      - WORKER_CONCURRENCY=75
+      - WORKER_POLL_INTERVAL_MS=100
+
+  worker-3:
+    environment:
+      - WORKER_CONCURRENCY=75
+      - WORKER_POLL_INTERVAL_MS=100
+
+  worker-4:
+    environment:
+      - WORKER_CONCURRENCY=75
+      - WORKER_POLL_INTERVAL_MS=100

@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import type { Router as RouterType } from 'express';
 import { logger } from '../config/logger.js';
+import { requirePermission } from '../middleware/permission.middleware.js';
 import {
     listWorkflows,
     getWorkflowById,
@@ -64,7 +65,7 @@ router.get('/', async (req, res) => {
 });
 
 // POST /workflows
-router.post('/', async (req, res) => {
+router.post('/', requirePermission('workflows:create'), async (req, res) => {
     const db = requireTenantDb(req, res);
     if (!db) return;
 
@@ -102,7 +103,7 @@ router.get('/:workflowId', async (req, res) => {
 });
 
 // PUT /workflows/:workflowId
-router.put('/:workflowId', async (req, res) => {
+router.put('/:workflowId', requirePermission('workflows:update'), async (req, res) => {
     const db = requireTenantDb(req, res);
     if (!db) return;
 
@@ -120,7 +121,7 @@ router.put('/:workflowId', async (req, res) => {
 });
 
 // DELETE /workflows/:workflowId  (soft-delete → archived)
-router.delete('/:workflowId', async (req, res) => {
+router.delete('/:workflowId', requirePermission('workflows:delete'), async (req, res) => {
     const db = requireTenantDb(req, res);
     if (!db) return;
 
@@ -139,7 +140,7 @@ router.delete('/:workflowId', async (req, res) => {
 // ---------------------------------------------------------------------------
 
 // POST /workflows/:workflowId/versions
-router.post('/:workflowId/versions', async (req, res) => {
+router.post('/:workflowId/versions', requirePermission('workflows:create'), async (req, res) => {
     const db = requireTenantDb(req, res);
     if (!db) return;
 
@@ -159,7 +160,7 @@ router.post('/:workflowId/versions', async (req, res) => {
 });
 
 // PUT /workflows/versions/:versionId/publish
-router.put('/versions/:versionId/publish', async (req, res) => {
+router.put('/versions/:versionId/publish', requirePermission('workflows:publish'), async (req, res) => {
     const db = requireTenantDb(req, res);
     if (!db) return;
 
@@ -178,7 +179,7 @@ router.put('/versions/:versionId/publish', async (req, res) => {
 // ---------------------------------------------------------------------------
 
 // POST /workflows/:workflowId/trigger
-router.post('/:workflowId/trigger', async (req, res) => {
+router.post('/:workflowId/trigger', requirePermission('workflows:trigger'), async (req, res) => {
     const db = requireTenantDb(req, res);
     if (!db) return;
 
@@ -270,7 +271,7 @@ router.get('/runs/:runId/logs', async (req, res) => {
 });
 
 // POST /workflows/runs/:runId/cancel
-router.post('/runs/:runId/cancel', async (req, res) => {
+router.post('/runs/:runId/cancel', requirePermission('workflows:cancel'), async (req, res) => {
     const db = requireTenantDb(req, res);
     if (!db) return;
 

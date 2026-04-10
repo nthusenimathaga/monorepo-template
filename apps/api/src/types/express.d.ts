@@ -20,6 +20,7 @@ declare global {
             tenant?: TenantContextShape;
             tenantRole?: 'owner' | 'admin' | 'member';
             tenantPermissions?: string[];
+            cookies: Record<string, string>;
         }
     }
 }

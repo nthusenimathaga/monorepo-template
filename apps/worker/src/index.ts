@@ -3,11 +3,13 @@ import { sendWorkflowStepMessagesBatch } from '@neon-monorepo/sqs';
 import { and, eq } from 'drizzle-orm';
 import { logger } from './config/logger.js';
 import { env, validateEnv } from './config/env.js';
-import { pollWorkflowMessages, getDecryptedTenantConnString } from './sqs/consumer.js';
-import { executeStep } from './engine/step-executor.js';
-import { resolveNextSteps, isWorkflowComplete, getFinalWorkflowStatus } from './engine/dag-resolver.js';
+import { pollWorkflowMessages, pollDlqMessages, deleteDlqMessage, getDecryptedTenantConnString } from './sqs/consumer.js';
+import { TenantConcurrencyLimiter } from './utils/tenant-concurrency.js';
+import { executeStep } from './engine/execution/step-executor.js';
+import { resolveNextSteps, isWorkflowComplete, getFinalWorkflowStatus } from './engine/execution/dag-resolver.js';
 import type { WorkflowStepMessage } from '@neon-monorepo/sqs';
 import type { WorkflowDAG } from './types/workflow.js';
+import type { ToolExecutionRuntime } from './engine/tools/tool-registry.js';
 
 type StepRunStatus = 'pending' | 'queued' | 'running' | 'completed' | 'failed' | 'skipped';
 
@@ -24,10 +26,28 @@ async function main() {
     const controlDb = createControlDb(env.neon.controlDbUrl);
     logger.info('Control DB connection initialized');
 
+    const concurrencyLimiter = new TenantConcurrencyLimiter(
+        Math.max(1, Math.ceil(env.worker.concurrency / 3)),
+    );
+
+    // Drain DLQ periodically in the background (every 60s)
+    const dlqInterval = setInterval(async () => {
+        try {
+            const dlqMessages = await pollDlqMessages();
+            for (const { message, receiptHandle } of dlqMessages) {
+                await handleDlqMessage(message, controlDb);
+                await deleteDlqMessage(receiptHandle);
+            }
+        } catch (err) {
+            logger.error({ err }, 'DLQ drain iteration failed');
+        }
+    }, 60_000);
+    dlqInterval.unref();
+
     // Start consuming messages (blocking poll loop)
     await pollWorkflowMessages(async (message: WorkflowStepMessage) => {
         await handleWorkflowStepMessage(message, controlDb);
-    });
+    }, concurrencyLimiter);
 }
 
 /**
@@ -150,8 +170,20 @@ async function handleWorkflowStepMessage(
             .set({ status: 'running', startedAt: workflowRun.startedAt ?? startedAt })
             .where(eq(tenantSchema.workflowRuns.id, workflowRunId));
 
+        const toolRuntime: ToolExecutionRuntime = {
+            tenantId,
+            workflowRunId,
+            workflowId: workflowRun.workflowId,
+            stepKey,
+            stepType: step.type,
+            context,
+            allowedOutboundDomains: extractAllowedOutboundDomains(step.config),
+            tenantDb,
+            enqueueMessages: async (messages) => sendWorkflowStepMessagesBatch(messages, env.sqs.workflowQueueUrl),
+        };
+
         // Execute step
-        const result = await executeStep(step, context);
+        const result = await executeStep(step, context, toolRuntime);
         const stepStatus: StepRunStatus = result.success ? 'completed' : 'failed';
         const now = new Date();
 
@@ -288,12 +320,12 @@ async function handleWorkflowStepMessage(
                     maxAttempts: 1,
                     completedAt: now,
                 })),
-            );
+            ).onConflictDoNothing();
             skippedStepKeys.forEach((id) => skippedStepIds.add(id));
         }
 
         if (nextSteps.length > 0) {
-            // Create step_run rows and enqueue to SQS in parallel
+            // Create step_run rows (idempotent) and enqueue to SQS in parallel
             await Promise.all([
                 tenantDb.insert(tenantSchema.workflowStepRuns).values(
                     nextSteps.map((s) => ({
@@ -303,7 +335,7 @@ async function handleWorkflowStepMessage(
                         status: 'queued' as const,
                         maxAttempts: s.maxAttempts ?? 3,
                     })),
-                ),
+                ).onConflictDoNothing(),
                 sendWorkflowStepMessagesBatch(
                     nextSteps.map((s) => ({
                         tenantId,
@@ -338,6 +370,15 @@ async function handleWorkflowStepMessage(
     }
 }
 
+function extractAllowedOutboundDomains(config: Record<string, unknown>): string[] {
+    const value = config['allowedOutboundDomains'];
+    if (!Array.isArray(value)) return [];
+    return value
+        .filter((entry): entry is string => typeof entry === 'string')
+        .map((entry) => entry.trim().toLowerCase())
+        .filter((entry) => entry.length > 0);
+}
+
 function getRetryBackoffMs(step: WorkflowDAG['steps'][number], attempt: number): number {
     const base = step.backoffMs ?? 1000;
     const exponential = base * Math.pow(2, Math.max(attempt - 1, 0));
@@ -357,6 +398,59 @@ function collectBlockedStepsFromContext(context: Record<string, unknown>): Set<s
         }
     }
     return blocked;
+}
+
+/**
+ * Handle a workflow step message that exhausted retries and landed on the DLQ.
+ */
+async function handleDlqMessage(
+    message: WorkflowStepMessage,
+    controlDb: ReturnType<typeof createControlDb>,
+): Promise<void> {
+    const { tenantId, workflowRunId, stepKey } = message;
+
+    const connString = await getDecryptedTenantConnString(controlDb, tenantId);
+    if (!connString) {
+        logger.error({ tenantId, workflowRunId, stepKey }, 'DLQ: tenant connection not found — cannot mark step failed');
+        return;
+    }
+
+    const tenantDb = getTenantDb(connString, tenantId);
+
+    try {
+        const now = new Date();
+
+        await Promise.all([
+            tenantDb
+                .update(tenantSchema.workflowStepRuns)
+                .set({ status: 'failed', error: 'Step failed after exhausting all retries', completedAt: now })
+                .where(
+                    and(
+                        eq(tenantSchema.workflowStepRuns.runId, workflowRunId),
+                        eq(tenantSchema.workflowStepRuns.stepKey, stepKey),
+                    ),
+                ),
+            tenantDb.insert(tenantSchema.workflowLogs).values({
+                runId: workflowRunId,
+                level: 'error',
+                message: `Step "${stepKey}" exhausted all retries and was moved to the DLQ`,
+            }),
+        ]);
+
+        await tenantDb
+            .update(tenantSchema.workflowRuns)
+            .set({ status: 'failed', completedAt: now })
+            .where(
+                and(
+                    eq(tenantSchema.workflowRuns.id, workflowRunId),
+                    eq(tenantSchema.workflowRuns.status, 'running'),
+                ),
+            );
+
+        logger.warn({ workflowRunId, stepKey, tenantId }, 'DLQ: step marked failed, run set to failed');
+    } catch (err) {
+        logger.error({ err, workflowRunId, stepKey }, 'DLQ: failed to update run status');
+    }
 }
 
 async function skipOpenStepsForCancelledRun(

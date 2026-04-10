@@ -147,8 +147,8 @@ docker ps
 ### Workflow Worker
 - `apps/worker/src/index.ts` — main poll + dispatch loop
 - `apps/worker/src/sqs/consumer.ts` — SQS long-poll
-- `apps/worker/src/engine/dag-resolver.ts` — DAG step resolution logic
-- `apps/worker/src/engine/step-executor.ts` — step type handlers
+- `apps/worker/src/engine/execution/dag-resolver.ts` — DAG step resolution logic
+- `apps/worker/src/engine/execution/step-executor.ts` — step type handlers
 
 ### Clients
 - `apps/web/src/lib/api/` — web API client (access token in memory, refresh in localStorage)

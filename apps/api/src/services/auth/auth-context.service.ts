@@ -16,20 +16,23 @@ const ROLE_PERMISSIONS: Record<TenantRole, string[]> = {
     // Full access to everything
     owner: ['*'],
 
-    // Full CRUD on members and projects; can read/update roles; read-only billing and tenant
+    // Full CRUD on members, projects, and workflows; can read/update roles; read-only billing and tenant
     admin: [
         'members:*',
         'projects:*',
+        'workflows:*',
         'roles:read',
         'roles:update',
         'billing:read',
         'tenant:read',
     ],
 
-    // Read-only across the board
+    // Read-only + can trigger workflows
     member: [
         'members:read',
         'projects:read',
+        'workflows:read',
+        'workflows:trigger',
         'roles:read',
         'tenant:read',
     ],

@@ -18,19 +18,49 @@ import { ensureSlugSeed } from '../utils/slug.js';
 import { addTenantProvisionJob } from '../queues/tenant-provision.queue.js';
 import { addEmailSendJob } from '../queues/email.queue.js';
 import { resolveTenantContext } from '../services/auth/auth-context.service.js';
-import type { TenantContext } from '../services/auth/auth-context.service.js';
 import {
   parseBody,
   registerSchema,
   loginSchema,
-  refreshSchema,
   forgotPasswordSchema,
   resetPasswordSchema,
+  switchTenantSchema,
 } from '../validation/auth.schemas.js';
 import crypto from 'node:crypto';
 
 const router = Router();
 const PASSWORD_RESET_TTL_MS = 30 * 60 * 1000;
+
+// ---------------------------------------------------------------------------
+// Cookie helpers
+// ---------------------------------------------------------------------------
+const REFRESH_COOKIE_NAME = 'refresh_token';
+const COOKIE_OPTIONS = {
+  httpOnly: true,
+  secure: env.nodeEnv === 'production',
+  sameSite: 'strict' as const,
+  maxAge: 30 * 24 * 60 * 60 * 1000,
+  path: '/',
+};
+
+function setRefreshCookie(res: Response, token: string): void {
+  res.cookie(REFRESH_COOKIE_NAME, token, COOKIE_OPTIONS);
+}
+
+function clearRefreshCookie(res: Response): void {
+  res.clearCookie(REFRESH_COOKIE_NAME, {
+    httpOnly: true,
+    secure: env.nodeEnv === 'production',
+    sameSite: 'strict',
+    path: '/',
+  });
+}
+
+function extractRefreshToken(req: Request): string | null {
+  return req.cookies?.[REFRESH_COOKIE_NAME] ??
+    (req.body as { refreshToken?: string } | undefined)?.refreshToken ??
+    null;
+}
 
 function sendError(
   req: Request,
@@ -86,73 +116,40 @@ router.post('/register', async (req, res) => {
     const { email, password, name } = body;
     const normalizedEmail = email.toLowerCase().trim();
 
-    // Check if user already exists — use a generic error to prevent email enumeration
-    try {
-      const existing = await controlDb.query.users.findFirst({
-        where: eq(users.email, normalizedEmail),
-      });
+    // Check email availability before opening a transaction
+    const existing = await controlDb.query.users.findFirst({
+      where: eq(users.email, normalizedEmail),
+      columns: { id: true },
+    });
 
-      if (existing) {
-        sendError(req, res, 409, 'Unable to register with the provided details', 'AUTH_REGISTER_CONFLICT');
-        return;
-      }
-    } catch (dbErr) {
-      logger.error({ err: dbErr }, 'Failed to check existing user');
-      throw dbErr;
+    if (existing) {
+      sendError(req, res, 409, 'Unable to register with the provided details', 'AUTH_REGISTER_CONFLICT');
+      return;
     }
 
-    let passwordHash: string;
-    try {
-      passwordHash = await hashPassword(password);
-    } catch (hashErr) {
-      logger.error({ err: hashErr }, 'Failed to hash password');
-      throw hashErr;
-    }
-
+    const passwordHash = await hashPassword(password);
     const normalizedName = name?.trim() || normalizedEmail.split('@')[0] || 'User';
     const tenantName = `${normalizedName} organisation`;
     const externalOrgId = `org_${crypto.randomUUID()}`;
+    const tenantSlug = await getUniqueTenantSlug(tenantName);
 
-    let tenantSlug: string;
-    try {
-      tenantSlug = await getUniqueTenantSlug(tenantName);
-    } catch (slugErr) {
-      logger.error({ err: slugErr }, 'Failed to generate tenant slug');
-      throw slugErr;
-    }
+    // Pre-generate refresh token and family before transaction
+    const familyId = crypto.randomUUID();
+    const refreshToken = generateRefreshToken();
+    const refreshTokenHashed = hashRefreshToken(refreshToken);
 
-    let createdUser: { id: string; email: string; name: string | null; lastActiveTenantId: string | null; createdAt: Date };
-    let createdTenant: { id: string; externalOrgId: string | null; name: string; slug: string; region: string | null };
-    try {
-      // Insert user first
-      const [txUser] = await controlDb
+    // Atomic creation: user + tenant + membership + session in one transaction
+    const { createdUser, createdTenant } = await controlDb.transaction(async (tx) => {
+      const [txUser] = await tx
         .insert(users)
-        .values({
-          email: normalizedEmail,
-          passwordHash,
-          name: name?.trim() || null,
-        })
-        .returning({
-          id: users.id,
-          email: users.email,
-          name: users.name,
-          lastActiveTenantId: users.lastActiveTenantId,
-          createdAt: users.createdAt,
-        });
+        .values({ email: normalizedEmail, passwordHash, name: name?.trim() || null })
+        .returning({ id: users.id, email: users.email, name: users.name, createdAt: users.createdAt });
 
-      if (!txUser) {
-        throw new Error('Failed to create user - no result returned');
-      }
+      if (!txUser) throw new Error('Failed to create user');
 
-      // Insert tenant
-      const [txTenant] = await controlDb
+      const [txTenant] = await tx
         .insert(tenants)
-        .values({
-          externalOrgId,
-          name: tenantName,
-          slug: tenantSlug,
-          status: 'provisioning',
-        })
+        .values({ externalOrgId, name: tenantName, slug: tenantSlug, status: 'provisioning' })
         .returning({
           id: tenants.id,
           externalOrgId: tenants.externalOrgId,
@@ -161,138 +158,94 @@ router.post('/register', async (req, res) => {
           region: tenants.region,
         });
 
-      if (!txTenant) {
-        throw new Error('Failed to create tenant - no result returned');
-      }
+      if (!txTenant) throw new Error('Failed to create tenant');
 
-      // Link user to tenant
-      await controlDb.insert(userTenants).values({
-        userId: txUser.id,
-        tenantId: txTenant.id,
-        role: 'owner',
-      });
+      await tx.insert(userTenants).values({ userId: txUser.id, tenantId: txTenant.id, role: 'owner' });
 
-      // Update user with active tenant
-      await controlDb
+      await tx
         .update(users)
         .set({ lastActiveTenantId: txTenant.id, updatedAt: new Date() })
         .where(eq(users.id, txUser.id));
 
-      createdUser = txUser;
-      createdTenant = txTenant;
-    } catch (txErr) {
-      logger.error({ err: txErr }, 'Failed to create user/tenant/relationship in database');
-      throw txErr;
-    }
-
-    try {
-      const job = await addTenantProvisionJob({
-        tenantId: createdTenant!.id,
-        externalOrgId: createdTenant!.externalOrgId || externalOrgId,
-        name: createdTenant!.name,
-        slug: createdTenant!.slug,
-        region: createdTenant!.region || 'aws-eu-central-1',
-      });
-
-      logger.info(
-        { tenantId: createdTenant!.id, jobId: job.id, userId: createdUser!.id },
-        'Tenant provisioning queued from register flow',
-      );
-    } catch (queueErr) {
-      logger.error(
-        { err: queueErr, tenantId: createdTenant!.id, userId: createdUser!.id },
-        'Failed to enqueue tenant provisioning from register flow',
-      );
-
-      try {
-        await controlDb
-          .update(tenants)
-          .set({ status: 'migration_pending', updatedAt: new Date() })
-          .where(eq(tenants.id, createdTenant!.id));
-
-        await controlDb.insert(tenantEvents).values({
-          tenantId: createdTenant!.id,
-          event: 'provision_queue_failed',
-          metadata: JSON.stringify({
-            userId: createdUser!.id,
-            reason: queueErr instanceof Error ? queueErr.message : String(queueErr),
-          }),
-        });
-      } catch (updateErr) {
-        logger.error(
-          { err: updateErr, tenantId: createdTenant!.id },
-          'Failed to update tenant status after queue failure',
-        );
-      }
-    }
-
-    let tenantContext: TenantContext | null;
-    try {
-      tenantContext = await resolveTenantContext(createdUser!.id);
-    } catch (contextErr) {
-      logger.error({ err: contextErr }, 'Failed to resolve tenant context');
-      throw contextErr;
-    }
-
-    let accessToken: string;
-    try {
-      accessToken = generateAccessToken({
-        userId: createdUser!.id,
-        email: createdUser!.email,
-        tenantId: tenantContext?.tenantId || null,
-        tenantExternalOrgId: tenantContext?.externalOrgId || null,
-        tenantRole: tenantContext?.role || null,
-        permissions: tenantContext?.permissions || [],
-      });
-    } catch (tokenErr) {
-      logger.error({ err: tokenErr }, 'Failed to generate access token');
-      throw tokenErr;
-    }
-
-    const refreshToken = generateRefreshToken();
-    const refreshTokenHashed = hashRefreshToken(refreshToken);
-
-    try {
-      await controlDb.insert(sessions).values({
-        userId: createdUser!.id,
+      await tx.insert(sessions).values({
+        userId: txUser.id,
         refreshTokenHash: refreshTokenHashed,
+        familyId,
         expiresAt: parseRefreshExpiry(),
         userAgent: req.headers['user-agent'] || null,
         ipAddress: req.ip || null,
       });
-    } catch (sessionErr) {
-      logger.error({ err: sessionErr }, 'Failed to create session');
-      throw sessionErr;
+
+      return { createdUser: txUser, createdTenant: txTenant };
+    });
+
+    // Best-effort provisioning (don't fail register if queue is down)
+    try {
+      const job = await addTenantProvisionJob({
+        tenantId: createdTenant.id,
+        externalOrgId: createdTenant.externalOrgId || externalOrgId,
+        name: createdTenant.name,
+        slug: createdTenant.slug,
+        region: createdTenant.region || 'aws-eu-central-1',
+      });
+      logger.info({ tenantId: createdTenant.id, jobId: job.id, userId: createdUser.id }, 'Tenant provisioning queued');
+    } catch (queueErr) {
+      logger.error({ err: queueErr, tenantId: createdTenant.id }, 'Failed to enqueue provisioning — will retry via scheduler');
+      try {
+        await controlDb
+          .update(tenants)
+          .set({ status: 'migration_pending', updatedAt: new Date() })
+          .where(eq(tenants.id, createdTenant.id));
+        await controlDb.insert(tenantEvents).values({
+          tenantId: createdTenant.id,
+          event: 'provision_queue_failed',
+          metadata: JSON.stringify({
+            userId: createdUser.id,
+            reason: queueErr instanceof Error ? queueErr.message : String(queueErr),
+          }),
+        });
+      } catch (updateErr) {
+        logger.error({ err: updateErr, tenantId: createdTenant.id }, 'Failed to update tenant status after queue failure');
+      }
     }
 
-    logger.info({ userId: createdUser!.id, tenantId: createdTenant!.id }, 'User registered');
+    const tenantContext = await resolveTenantContext(createdUser.id);
+
+    const accessToken = generateAccessToken({
+      userId: createdUser.id,
+      email: createdUser.email,
+      tenantId: tenantContext?.tenantId || null,
+      tenantExternalOrgId: tenantContext?.externalOrgId || null,
+      tenantRole: tenantContext?.role || null,
+      permissions: tenantContext?.permissions || [],
+    });
+
+    setRefreshCookie(res, refreshToken);
+    logger.info({ userId: createdUser.id, tenantId: createdTenant.id }, 'User registered');
 
     try {
       await addEmailSendJob({
-        to: createdUser!.email,
+        to: createdUser.email,
         templateKey: 'welcome_email',
-        tenantId: createdTenant!.id,
+        tenantId: createdTenant.id,
         variables: {
-          recipient_name: createdUser!.name || normalizedName,
-          tenant_name: createdTenant!.name,
+          recipient_name: createdUser.name || normalizedName,
+          tenant_name: createdTenant.name,
           action_url: `${env.appUrl}/dashboard`,
         },
       });
-    } catch (emailQueueErr) {
-      logger.error(
-        { err: emailQueueErr, userId: createdUser!.id, tenantId: createdTenant!.id },
-        'Failed to enqueue welcome email',
-      );
+    } catch (emailErr) {
+      logger.error({ err: emailErr }, 'Failed to enqueue welcome email');
     }
 
     res.status(201).json({
       accessToken,
-      refreshToken,
+      refreshToken, // mobile consumes this; web relies on the httpOnly cookie
       user: {
-        id: createdUser!.id,
-        email: createdUser!.email,
-        name: createdUser!.name,
-        lastActiveTenantId: tenantContext?.tenantId || createdTenant!.id,
+        id: createdUser.id,
+        email: createdUser.email,
+        name: createdUser.name,
+        lastActiveTenantId: tenantContext?.tenantId || createdTenant.id,
       },
       tenantContext,
     });
@@ -328,7 +281,6 @@ router.post('/login', async (req, res) => {
 
     const tenantContext = await resolveTenantContext(user.id);
 
-    // Generate tokens
     const accessToken = generateAccessToken({
       userId: user.id,
       email: user.email,
@@ -338,23 +290,25 @@ router.post('/login', async (req, res) => {
       permissions: tenantContext?.permissions || [],
     });
 
+    const familyId = crypto.randomUUID();
     const refreshToken = generateRefreshToken();
     const refreshTokenHashed = hashRefreshToken(refreshToken);
 
-    // Create session
     await controlDb.insert(sessions).values({
       userId: user.id,
       refreshTokenHash: refreshTokenHashed,
+      familyId,
       expiresAt: parseRefreshExpiry(),
       userAgent: req.headers['user-agent'] || null,
       ipAddress: req.ip || null,
     });
 
+    setRefreshCookie(res, refreshToken);
     logger.info({ userId: user.id }, 'User logged in');
 
     res.json({
       accessToken,
-      refreshToken,
+      refreshToken, // mobile consumes this; web relies on the httpOnly cookie
       user: {
         id: user.id,
         email: user.email,
@@ -372,19 +326,17 @@ router.post('/login', async (req, res) => {
 // --- POST /auth/refresh ---
 router.post('/refresh', async (req, res) => {
   try {
-    const body = parseBody(refreshSchema, req, res);
-    if (!body) return;
+    const refreshTokenRaw = extractRefreshToken(req);
+    if (!refreshTokenRaw) {
+      sendError(req, res, 401, 'Refresh token required', 'AUTH_MISSING_REFRESH_TOKEN');
+      return;
+    }
 
-    const { refreshToken } = body;
+    const tokenHash = hashRefreshToken(refreshTokenRaw);
 
-    const tokenHash = hashRefreshToken(refreshToken);
-
-    // Find active, non-expired session
+    // Fetch session regardless of revocation status — needed for reuse detection
     const session = await controlDb.query.sessions.findFirst({
-      where: and(
-        eq(sessions.refreshTokenHash, tokenHash),
-        isNull(sessions.revokedAt),
-      ),
+      where: eq(sessions.refreshTokenHash, tokenHash),
     });
 
     if (!session) {
@@ -392,33 +344,35 @@ router.post('/refresh', async (req, res) => {
       return;
     }
 
-    if (new Date() > session.expiresAt) {
-      // Revoke expired session
+    // Reuse detection: presented token was already revoked → entire family is compromised
+    if (session.revokedAt !== null) {
+      logger.warn(
+        { sessionId: session.id, userId: session.userId, familyId: session.familyId },
+        'Refresh token reuse detected — revoking entire token family',
+      );
       await controlDb
         .update(sessions)
         .set({ revokedAt: new Date() })
-        .where(eq(sessions.id, session.id));
+        .where(and(eq(sessions.familyId, session.familyId), isNull(sessions.revokedAt)));
+      sendError(req, res, 401, 'Token reuse detected. All sessions revoked.', 'AUTH_TOKEN_REUSE_DETECTED');
+      return;
+    }
+
+    if (new Date() > session.expiresAt) {
+      await controlDb.update(sessions).set({ revokedAt: new Date() }).where(eq(sessions.id, session.id));
       sendError(req, res, 401, 'Refresh token expired', 'AUTH_REFRESH_TOKEN_EXPIRED');
       return;
     }
 
-    // Bind refresh token to originating user-agent to detect token theft
+    // Bind to originating user-agent to detect token theft
     const requestUA = req.headers['user-agent'] || null;
     if (session.userAgent && requestUA && session.userAgent !== requestUA) {
-      // Revoke the stolen/replayed token
-      await controlDb
-        .update(sessions)
-        .set({ revokedAt: new Date() })
-        .where(eq(sessions.id, session.id));
-      logger.warn(
-        { sessionId: session.id, userId: session.userId },
-        'Refresh token user-agent mismatch — session revoked',
-      );
+      await controlDb.update(sessions).set({ revokedAt: new Date() }).where(eq(sessions.id, session.id));
+      logger.warn({ sessionId: session.id, userId: session.userId }, 'Refresh token UA mismatch — session revoked');
       sendError(req, res, 401, 'Invalid refresh token', 'AUTH_INVALID_REFRESH_TOKEN');
       return;
     }
 
-    // Look up the user
     const user = await controlDb.query.users.findFirst({
       where: eq(users.id, session.userId),
     });
@@ -428,13 +382,22 @@ router.post('/refresh', async (req, res) => {
       return;
     }
 
-    // Revoke old session (rotate refresh token)
-    await controlDb
-      .update(sessions)
-      .set({ revokedAt: new Date() })
-      .where(eq(sessions.id, session.id));
+    // Rotate: revoke old session + issue new one in same family (atomic)
+    const newRefreshToken = generateRefreshToken();
+    const newRefreshTokenHash = hashRefreshToken(newRefreshToken);
 
-    // Issue new tokens
+    await controlDb.transaction(async (tx) => {
+      await tx.update(sessions).set({ revokedAt: new Date() }).where(eq(sessions.id, session.id));
+      await tx.insert(sessions).values({
+        userId: user.id,
+        refreshTokenHash: newRefreshTokenHash,
+        familyId: session.familyId,
+        expiresAt: parseRefreshExpiry(),
+        userAgent: req.headers['user-agent'] || null,
+        ipAddress: req.ip || null,
+      });
+    });
+
     const tenantContext = await resolveTenantContext(user.id);
 
     const newAccessToken = generateAccessToken({
@@ -446,20 +409,11 @@ router.post('/refresh', async (req, res) => {
       permissions: tenantContext?.permissions || [],
     });
 
-    const newRefreshToken = generateRefreshToken();
-    const newRefreshTokenHash = hashRefreshToken(newRefreshToken);
-
-    await controlDb.insert(sessions).values({
-      userId: user.id,
-      refreshTokenHash: newRefreshTokenHash,
-      expiresAt: parseRefreshExpiry(),
-      userAgent: req.headers['user-agent'] || null,
-      ipAddress: req.ip || null,
-    });
+    setRefreshCookie(res, newRefreshToken);
 
     res.json({
       accessToken: newAccessToken,
-      refreshToken: newRefreshToken,
+      refreshToken: newRefreshToken, // mobile consumes this; web relies on the httpOnly cookie
       tenantContext,
     });
   } catch (err) {
@@ -628,13 +582,10 @@ router.post('/logout', authMiddleware, async (req, res) => {
     const token = authHeader.slice(7);
     const payload = verifyAccessToken(token);
 
-    // Revoke all active sessions for this user that match the current token's userId
-    // In practice, we revoke the most recent active session. For precise session targeting,
-    // the client should send the refresh token.
-    const { refreshToken } = req.body as { refreshToken?: string };
+    const refreshTokenRaw = extractRefreshToken(req);
 
-    if (refreshToken) {
-      const tokenHash = hashRefreshToken(refreshToken);
+    if (refreshTokenRaw) {
+      const tokenHash = hashRefreshToken(refreshTokenRaw);
       await controlDb
         .update(sessions)
         .set({ revokedAt: new Date() })
@@ -646,15 +597,13 @@ router.post('/logout', authMiddleware, async (req, res) => {
           ),
         );
     } else {
-      // If no refresh token provided, revoke all active sessions for user
       await controlDb
         .update(sessions)
         .set({ revokedAt: new Date() })
-        .where(
-          and(eq(sessions.userId, payload.userId), isNull(sessions.revokedAt)),
-        );
+        .where(and(eq(sessions.userId, payload.userId), isNull(sessions.revokedAt)));
     }
 
+    clearRefreshCookie(res);
     logger.info({ userId: payload.userId }, 'User logged out');
 
     res.json({ message: 'Logged out successfully' });
@@ -674,12 +623,72 @@ router.post('/logout-all', authMiddleware, async (req, res) => {
       .set({ revokedAt: new Date() })
       .where(and(eq(sessions.userId, userId), isNull(sessions.revokedAt)));
 
+    clearRefreshCookie(res);
     logger.info({ userId }, 'All sessions revoked');
 
     res.json({ message: 'All sessions revoked successfully' });
   } catch (err) {
     logger.error({ err }, 'Logout-all failed');
     sendError(req, res, 500, 'Internal server error', 'AUTH_LOGOUT_ALL_FAILED');
+  }
+});
+
+// --- POST /auth/switch-tenant (requires auth) ---
+router.post('/switch-tenant', authMiddleware, async (req, res) => {
+  try {
+    const body = parseBody(switchTenantSchema, req, res);
+    if (!body) return;
+
+    const userId = req.user!.userId;
+    const { tenantExternalOrgId } = body;
+
+    const tenant = await controlDb.query.tenants.findFirst({
+      where: eq(tenants.externalOrgId, tenantExternalOrgId),
+      columns: { id: true, externalOrgId: true, name: true, slug: true, status: true },
+    });
+
+    if (!tenant) {
+      sendError(req, res, 404, 'Tenant not found', 'TENANT_NOT_FOUND');
+      return;
+    }
+
+    if (tenant.status !== 'active') {
+      sendError(req, res, 403, 'Tenant is not active', 'TENANT_NOT_ACTIVE');
+      return;
+    }
+
+    const membership = await controlDb.query.userTenants.findFirst({
+      where: and(eq(userTenants.userId, userId), eq(userTenants.tenantId, tenant.id)),
+      columns: { role: true },
+    });
+
+    if (!membership) {
+      sendError(req, res, 403, 'You are not a member of this tenant', 'TENANT_ACCESS_DENIED');
+      return;
+    }
+
+    await controlDb
+      .update(users)
+      .set({ lastActiveTenantId: tenant.id, updatedAt: new Date() })
+      .where(eq(users.id, userId));
+
+    const tenantContext = await resolveTenantContext(userId);
+
+    const accessToken = generateAccessToken({
+      userId,
+      email: req.user!.email,
+      tenantId: tenantContext?.tenantId || null,
+      tenantExternalOrgId: tenantContext?.externalOrgId || null,
+      tenantRole: tenantContext?.role || null,
+      permissions: tenantContext?.permissions || [],
+    });
+
+    logger.info({ userId, tenantId: tenant.id }, 'User switched tenant');
+
+    res.json({ accessToken, tenantContext });
+  } catch (err) {
+    logger.error({ err }, 'Switch tenant failed');
+    sendError(req, res, 500, 'Internal server error', 'AUTH_SWITCH_TENANT_FAILED');
   }
 });
 

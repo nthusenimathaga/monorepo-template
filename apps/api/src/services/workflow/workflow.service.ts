@@ -110,12 +110,35 @@ export async function createWorkflowVersion(
 }
 
 export async function publishWorkflowVersion(tenantDb: TenantDb, versionId: string) {
-    const [version] = await tenantDb
-        .update(tenantSchema.workflowVersions)
-        .set({ isPublished: true })
+    // Fetch the version first to get its workflowId
+    const [target] = await tenantDb
+        .select({ id: tenantSchema.workflowVersions.id, workflowId: tenantSchema.workflowVersions.workflowId })
+        .from(tenantSchema.workflowVersions)
         .where(eq(tenantSchema.workflowVersions.id, versionId))
-        .returning();
-    return version ?? null;
+        .limit(1);
+
+    if (!target) return null;
+
+    // Atomically unpublish all other versions for this workflow and publish the target
+    return tenantDb.transaction(async (tx) => {
+        await tx
+            .update(tenantSchema.workflowVersions)
+            .set({ isPublished: false })
+            .where(
+                and(
+                    eq(tenantSchema.workflowVersions.workflowId, target.workflowId),
+                    eq(tenantSchema.workflowVersions.isPublished, true),
+                ),
+            );
+
+        const [published] = await tx
+            .update(tenantSchema.workflowVersions)
+            .set({ isPublished: true })
+            .where(eq(tenantSchema.workflowVersions.id, versionId))
+            .returning();
+
+        return published ?? null;
+    });
 }
 
 // --- Workflow Runs ---

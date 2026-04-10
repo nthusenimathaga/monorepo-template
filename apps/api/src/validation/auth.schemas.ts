@@ -13,7 +13,7 @@ export const loginSchema = z.object({
 });
 
 export const refreshSchema = z.object({
-    refreshToken: z.string().min(1, 'Refresh token is required'),
+    refreshToken: z.string().min(1).optional(),
 });
 
 export const forgotPasswordSchema = z.object({
@@ -23,6 +23,10 @@ export const forgotPasswordSchema = z.object({
 export const resetPasswordSchema = z.object({
     token: z.string().min(16, 'Reset token is required'),
     password: z.string().min(8, 'Password must be at least 8 characters'),
+});
+
+export const switchTenantSchema = z.object({
+    tenantExternalOrgId: z.string().min(1, 'Tenant org ID is required'),
 });
 
 /**

@@ -1,9 +1,11 @@
 import express from 'express';
+import cookieParser from 'cookie-parser';
 import cors from 'cors';
 import helmet from 'helmet';
 import pinoHttp from 'pino-http';
 import { rateLimit } from 'express-rate-limit';
 import { logger } from './config/logger.js';
+import { env } from './config/env.js';
 import { healthRouter } from './routes/health.js';
 import { authRouter } from './routes/auth.js';
 import { tenantsRouter } from './routes/tenants.js';
@@ -20,12 +22,14 @@ export function createApp(): express.Express {
   app.use(helmet());
   app.use(
     cors({
-      origin: 'http://localhost:3000',
+      origin: env.corsOrigins,
+      credentials: true,
     }),
   );
 
-  // Body parsing
+  // Body parsing + cookies
   app.use(express.json());
+  app.use(cookieParser());
 
   // Rate limiters
   const authLimiter = rateLimit({

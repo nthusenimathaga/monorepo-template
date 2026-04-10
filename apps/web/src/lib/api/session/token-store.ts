@@ -6,24 +6,23 @@ export interface TokenStore {
     clearRefreshToken: () => Promise<void>;
 }
 
-function getStorage(): Storage | null {
-    if (typeof window === 'undefined') {
-        return null;
-    }
-
-    return window.localStorage;
-}
-
+/**
+ * Web token store is a no-op: the refresh token lives in an httpOnly cookie
+ * managed by the browser. No JS access needed or desired.
+ */
 export const webTokenStore: TokenStore = {
     async getRefreshToken(): Promise<string | null> {
-        return getStorage()?.getItem(REFRESH_TOKEN_KEY) || null;
+        return null;
     },
 
-    async setRefreshToken(token: string): Promise<void> {
-        getStorage()?.setItem(REFRESH_TOKEN_KEY, token);
+    async setRefreshToken(_token: string): Promise<void> {
+        // no-op: browser manages the httpOnly cookie
     },
 
     async clearRefreshToken(): Promise<void> {
-        getStorage()?.removeItem(REFRESH_TOKEN_KEY);
+        // no-op: server clears the cookie on logout
     },
 };
+
+// Keep the key constant exported for potential migration/cleanup tooling.
+export { REFRESH_TOKEN_KEY };

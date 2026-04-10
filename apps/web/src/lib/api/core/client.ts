@@ -31,11 +31,7 @@ export class ApiClient {
     }
 
     async initializeSession(): Promise<boolean> {
-        const refreshToken = await this.tokenStore.getRefreshToken();
-        if (!refreshToken) {
-            return false;
-        }
-
+        // For web: cookie is sent automatically. For other runtimes: stored token is used as fallback.
         return this.refreshAccessToken();
     }
 
@@ -163,17 +159,17 @@ export class ApiClient {
     }
 
     private async refreshAccessTokenInternal(): Promise<boolean> {
-        const refreshToken = await this.tokenStore.getRefreshToken();
-        if (!refreshToken) {
-            await this.clearLocalSession();
-            return false;
-        }
+        // For web: tokenStore is a no-op — the browser sends the httpOnly refresh cookie automatically.
+        // For other runtimes (e.g. mobile SSR): fall back to stored token if present.
+        const storedToken = await this.tokenStore.getRefreshToken();
 
         try {
-            const result = await this.authApi.refresh(refreshToken);
+            const result = await this.authApi.refresh(storedToken ?? undefined);
             this.accessToken = result.accessToken;
             this.tenantContext = result.tenantContext;
-            await this.tokenStore.setRefreshToken(result.refreshToken);
+            if (result.refreshToken) {
+                await this.tokenStore.setRefreshToken(result.refreshToken);
+            }
             return true;
         } catch {
             await this.clearLocalSession();

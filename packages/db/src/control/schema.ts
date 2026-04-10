@@ -92,11 +92,13 @@ export const sessions = pgTable('sessions', {
         .notNull()
         .references(() => users.id, { onDelete: 'cascade' }),
     refreshTokenHash: text('refresh_token_hash').notNull().unique(),
+    familyId: uuid('family_id').notNull().defaultRandom(),
     expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
     userAgent: text('user_agent'),
     ipAddress: text('ip_address'),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
     revokedAt: timestamp('revoked_at', { withTimezone: true }),
+    familyRevokedAt: timestamp('family_revoked_at', { withTimezone: true }),
 });
 
 // --- Password Reset Tokens ---

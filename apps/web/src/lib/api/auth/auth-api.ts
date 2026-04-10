@@ -28,10 +28,10 @@ export class AuthApi {
         });
     }
 
-    refresh(refreshToken: string): Promise<RefreshResponse> {
+    refresh(refreshToken?: string): Promise<RefreshResponse> {
         return this.http.requestJson<RefreshResponse>('/auth/refresh', {
             method: 'POST',
-            body: { refreshToken },
+            body: refreshToken ? { refreshToken } : {},
         });
     }
 

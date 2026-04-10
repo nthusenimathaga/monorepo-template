@@ -165,18 +165,71 @@ Tenant-scoped routes require `Authorization: Bearer <access_token>` and `x-tenan
 | `pnpm dev:worker:execute` | Start SQS workflow execution worker |
 | `pnpm dev:web` | Start web app (port 3000) |
 | `pnpm dev:mobile` | Start Expo dev server |
+| `pnpm benchmark:ai-load` | Run multi-process AI workflow load benchmark |
 | `pnpm db:migrate:control` | Run Drizzle migrations on the control DB |
 | `pnpm build` | Build all workspaces |
 | `pnpm lint` | Lint all workspaces |
 | `pnpm check-types` | Type check all workspaces |
 
+## AI Workflow Load Testing
+
+Use this benchmark to stress the AI workflow engine with real Node.js processes and configurable concurrency.
+
+Default run (mocked AI API, no external calls):
+
+```bash
+pnpm benchmark:ai-load
+```
+
+This starts multiple child processes, each executing real `ai_agent` workflow step logic through the worker engine, then prints throughput and latency metrics.
+
+Common tuning variables:
+
+- `LOAD_PROCESSES` (default `4`)
+- `LOAD_WORKFLOWS_PER_PROCESS` (default `250`)
+- `LOAD_CONCURRENCY_PER_PROCESS` (default `20`)
+- `LOAD_MOCK_AI` (`1` by default, set `0` for real provider calls)
+- `LOAD_MOCK_AI_LATENCY_MS` (default `40`)
+- `LOAD_STEP_TIMEOUT_MS` (default `15000`)
+- `LOAD_MODEL` (default `gpt-4o-mini`)
+- `LOAD_PROMPT_SIZE` (default `256`)
+
+Example high-volume dry run:
+
+```bash
+LOAD_PROCESSES=8 \
+LOAD_WORKFLOWS_PER_PROCESS=1000 \
+LOAD_CONCURRENCY_PER_PROCESS=50 \
+LOAD_MOCK_AI=1 \
+pnpm benchmark:ai-load
+```
+
+Example run against real AI API:
+
+```bash
+OPENAI_API_KEY=your_key \
+LOAD_MOCK_AI=0 \
+LOAD_PROCESSES=4 \
+LOAD_WORKFLOWS_PER_PROCESS=200 \
+pnpm benchmark:ai-load
+```
+
+Output includes:
+
+- Completed and failed workflow counts
+- Success rate
+- Total duration
+- Throughput (workflows/second)
+- p50, p95, p99, and max step latency
+
 ## Documentation For AI Agents and Contributors
 
-- [docs/architecture.md](docs/architecture.md)
-- [docs/ai-agent-setup-guide.md](docs/ai-agent-setup-guide.md)
-- [docs/ai-feature-development-playbook.md](docs/ai-feature-development-playbook.md)
-- [docs/heroui-web-design-principles.md](docs/heroui-web-design-principles.md)
-- [docs/heroui-mobile-design-principles](docs/heroui-mobile-design-principles)
+- [docs/README.md](docs/README.md)
+- [docs/architecture/architecture.md](docs/architecture/architecture.md)
+- [docs/ai-agent/guides/setup-guide.md](docs/ai-agent/guides/setup-guide.md)
+- [docs/ai-agent/guides/feature-development-playbook.md](docs/ai-agent/guides/feature-development-playbook.md)
+- [docs/design/heroui-web-design-principles.md](docs/design/heroui-web-design-principles.md)
+- [docs/design/heroui-mobile-design-principles.md](docs/design/heroui-mobile-design-principles.md)
 
 These docs explain:
 - Full system architecture and data flow

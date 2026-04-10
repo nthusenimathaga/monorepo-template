@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { eq, desc } from 'drizzle-orm';
+import crypto from 'node:crypto';
 import { controlDb } from '../db/control/client.js';
 import { tenants, tenantProjects, tenantEvents } from '../db/control/schema.js';
 import { addTenantProvisionJob } from '../queues/tenant-provision.queue.js';
@@ -10,16 +11,9 @@ import { requirePermission } from '../middleware/permission.middleware.js';
 
 const router = Router();
 
-// --- POST /tenants — Provision a new tenant ---
-router.post('/', async (req, res) => {
+// --- POST /tenants — Provision a new tenant (owner only) ---
+router.post('/', tenantMiddleware, requirePermission('tenant:provision'), async (req, res) => {
   try {
-    const externalOrgId = req.headers['x-tenant-id'] as string | undefined;
-
-    if (!externalOrgId) {
-      res.status(400).json({ error: 'Missing x-tenant-id header' });
-      return;
-    }
-
     const { name, slug } = req.body as { name?: string; slug?: string };
 
     if (!name || !slug) {
@@ -27,15 +21,7 @@ router.post('/', async (req, res) => {
       return;
     }
 
-    // Check if tenant already exists for this org
-    const existing = await controlDb.query.tenants.findFirst({
-      where: eq(tenants.externalOrgId, externalOrgId),
-    });
-
-    if (existing) {
-      res.status(409).json({ error: 'Tenant already exists for this organization' });
-      return;
-    }
+    const externalOrgId = `org_${crypto.randomUUID()}`;
 
     // Check slug uniqueness
     const slugExists = await controlDb.query.tenants.findFirst({

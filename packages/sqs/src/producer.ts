@@ -16,6 +16,7 @@ export async function sendWorkflowStepMessage(
         QueueUrl: queueUrl,
         MessageBody: JSON.stringify(message),
         MessageGroupId: message.tenantId,
+        MessageDeduplicationId: `${message.workflowRunId}-${message.stepKey}-${message.attempt ?? 1}`,
         ...(message.delaySeconds !== undefined ? { DelaySeconds: message.delaySeconds } : {}),
         MessageAttributes: {
             tenantId: {
@@ -65,6 +66,7 @@ export async function sendWorkflowStepMessagesBatch(
                     Id: `${msg.workflowRunId}-${msg.stepKey}`,
                     MessageBody: JSON.stringify(msg),
                     MessageGroupId: msg.tenantId,
+                    MessageDeduplicationId: `${msg.workflowRunId}-${msg.stepKey}-${msg.attempt ?? 1}`,
                     ...(msg.delaySeconds !== undefined ? { DelaySeconds: msg.delaySeconds } : {}),
                     MessageAttributes: {
                         tenantId: {

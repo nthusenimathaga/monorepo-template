@@ -9,6 +9,10 @@
         "start": "node dist/index.js",
         "lint": "eslint src/",
         "check-types": "tsc --noEmit",
+        "test": "tsx --test \"src/**/*.test.ts\"",
+        "benchmark:ai-load": "tsx src/benchmarks/ai-workflow-load.ts",
+        "benchmark:ai-load:worker": "tsx src/benchmarks/ai-workflow-load.worker.ts",
+        "benchmark:e2e": "tsx src/benchmarks/e2e-load.ts",
         "clean": "rm -rf dist .turbo"
     },
     "dependencies": {
