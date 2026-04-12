@@ -7,7 +7,7 @@
 export class TenantConcurrencyLimiter {
     private readonly inFlight = new Map<string, number>();
 
-    constructor(private readonly maxPerTenant: number = 3) {}
+    constructor(private readonly maxPerTenant: number = 3) { }
 
     canProcess(tenantId: string): boolean {
         return (this.inFlight.get(tenantId) ?? 0) < this.maxPerTenant;

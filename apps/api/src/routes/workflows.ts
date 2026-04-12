@@ -91,10 +91,10 @@ router.get('/:workflowId', async (req, res) => {
     if (!db) return;
 
     try {
-        const workflow = await getWorkflowById(db, req.params.workflowId!);
+        const workflow = await getWorkflowById(db, req.params.workflowId as string);
         if (!workflow) return void res.status(404).json({ error: 'Workflow not found' });
 
-        const versions = await listWorkflowVersions(db, workflow.id);
+        const versions = await listWorkflowVersions(db, workflow.id as string);
         res.json({ workflow, versions });
     } catch (err) {
         logger.error({ err }, 'Failed to get workflow');
@@ -111,7 +111,7 @@ router.put('/:workflowId', requirePermission('workflows:update'), async (req, re
     if (!body) return;
 
     try {
-        const workflow = await updateWorkflow(db, req.params.workflowId!, body);
+        const workflow = await updateWorkflow(db, req.params.workflowId as string, body);
         if (!workflow) return void res.status(404).json({ error: 'Workflow not found' });
         res.json({ workflow });
     } catch (err) {
@@ -126,7 +126,7 @@ router.delete('/:workflowId', requirePermission('workflows:delete'), async (req,
     if (!db) return;
 
     try {
-        const workflow = await softDeleteWorkflow(db, req.params.workflowId!);
+        const workflow = await softDeleteWorkflow(db, req.params.workflowId as string);
         if (!workflow) return void res.status(404).json({ error: 'Workflow not found' });
         res.json({ workflow });
     } catch (err) {
@@ -148,7 +148,7 @@ router.post('/:workflowId/versions', requirePermission('workflows:create'), asyn
     if (!body) return;
 
     try {
-        const workflow = await getWorkflowById(db, req.params.workflowId!);
+        const workflow = await getWorkflowById(db, req.params.workflowId as string);
         if (!workflow) return void res.status(404).json({ error: 'Workflow not found' });
 
         const version = await createWorkflowVersion(db, workflow.id, body.dag);
@@ -165,7 +165,7 @@ router.put('/versions/:versionId/publish', requirePermission('workflows:publish'
     if (!db) return;
 
     try {
-        const version = await publishWorkflowVersion(db, req.params.versionId!);
+        const version = await publishWorkflowVersion(db, req.params.versionId as string);
         if (!version) return void res.status(404).json({ error: 'Version not found' });
         res.json({ version });
     } catch (err) {
@@ -193,7 +193,7 @@ router.post('/:workflowId/trigger', requirePermission('workflows:trigger'), asyn
 
     try {
         const result = await triggerWorkflow({
-            workflowId: req.params.workflowId!,
+            workflowId: req.params.workflowId as string,
             tenantId: req.tenant.id,
             tenantDb: db,
             payload: body.payload,
@@ -226,7 +226,7 @@ router.get('/:workflowId/runs', async (req, res) => {
     const { limit, offset } = query.success ? query.data : { limit: 20, offset: 0 };
 
     try {
-        const runs = await listWorkflowRuns(db, req.params.workflowId!, { limit, offset });
+        const runs = await listWorkflowRuns(db, req.params.workflowId as string, { limit, offset });
         res.json({ runs });
     } catch (err) {
         logger.error({ err }, 'Failed to list workflow runs');
@@ -241,8 +241,8 @@ router.get('/runs/:runId', async (req, res) => {
 
     try {
         const [run, steps] = await Promise.all([
-            getWorkflowRun(db, req.params.runId!),
-            getWorkflowRunSteps(db, req.params.runId!),
+            getWorkflowRun(db, req.params.runId as string),
+            getWorkflowRunSteps(db, req.params.runId as string),
         ]);
 
         if (!run) return void res.status(404).json({ error: 'Run not found' });
@@ -262,7 +262,7 @@ router.get('/runs/:runId/logs', async (req, res) => {
     const { limit, offset } = query.success ? query.data : { limit: 100, offset: 0 };
 
     try {
-        const logs = await getWorkflowRunLogs(db, req.params.runId!, { limit, offset });
+        const logs = await getWorkflowRunLogs(db, req.params.runId as string, { limit, offset });
         res.json({ logs });
     } catch (err) {
         logger.error({ err }, 'Failed to get workflow run logs');
@@ -276,7 +276,7 @@ router.post('/runs/:runId/cancel', requirePermission('workflows:cancel'), async 
     if (!db) return;
 
     try {
-        const run = await cancelWorkflowRun(db, req.params.runId!);
+        const run = await cancelWorkflowRun(db, req.params.runId as string);
         if (!run) {
             return void res.status(404).json({ error: 'Run not found or not cancellable' });
         }
