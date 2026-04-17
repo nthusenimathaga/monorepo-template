@@ -45,6 +45,13 @@ export const env = {
     jwtRefreshExpiry: process.env['JWT_REFRESH_EXPIRY'] || '30d',
   },
 
+  rateLimit: {
+    authWindowMs: parseInt(process.env['AUTH_RATE_LIMIT_WINDOW_MS'] || String(15 * 60 * 1000), 10),
+    authMax: parseInt(process.env['AUTH_RATE_LIMIT_MAX'] || '10', 10),
+    apiWindowMs: parseInt(process.env['API_RATE_LIMIT_WINDOW_MS'] || String(15 * 60 * 1000), 10),
+    apiMax: parseInt(process.env['API_RATE_LIMIT_MAX'] || '200', 10),
+  },
+
   email: {
     resendApiKey: process.env['RESEND_API_KEY'] || '',
     from: process.env['RESEND_FROM_EMAIL'] || '',

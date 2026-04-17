@@ -3,8 +3,8 @@ import { getSQSClient } from './client.js';
 import type { WorkflowStepMessage } from './types.js';
 
 /**
- * Send a workflow step execution message to SQS
- * Standard fair queue with MessageGroupId = tenantId for tenant-level fairness
+ * Send a workflow step execution message to SQS.
+ * Targets a Standard queue; tenant identity is carried via MessageAttributes.
  */
 export async function sendWorkflowStepMessage(
     message: WorkflowStepMessage,
@@ -15,8 +15,6 @@ export async function sendWorkflowStepMessage(
     const command = new SendMessageCommand({
         QueueUrl: queueUrl,
         MessageBody: JSON.stringify(message),
-        MessageGroupId: message.tenantId,
-        MessageDeduplicationId: `${message.workflowRunId}-${message.stepKey}-${message.attempt ?? 1}`,
         ...(message.delaySeconds !== undefined ? { DelaySeconds: message.delaySeconds } : {}),
         MessageAttributes: {
             tenantId: {
@@ -65,8 +63,6 @@ export async function sendWorkflowStepMessagesBatch(
                 Entries: batch.map((msg) => ({
                     Id: `${msg.workflowRunId}-${msg.stepKey}`,
                     MessageBody: JSON.stringify(msg),
-                    MessageGroupId: msg.tenantId,
-                    MessageDeduplicationId: `${msg.workflowRunId}-${msg.stepKey}-${msg.attempt ?? 1}`,
                     ...(msg.delaySeconds !== undefined ? { DelaySeconds: msg.delaySeconds } : {}),
                     MessageAttributes: {
                         tenantId: {

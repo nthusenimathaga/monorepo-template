@@ -32,18 +32,18 @@ export function createApp(): express.Express {
   app.use(express.json());
   app.use(cookieParser());
 
-  // Rate limiters
+  // Rate limiters (env-configurable — raise limits in dev/test via *_RATE_LIMIT_MAX env vars)
   const authLimiter = rateLimit({
-    windowMs: 15 * 60 * 1000, // 15 minutes
-    limit: 10,
+    windowMs: env.rateLimit.authWindowMs,
+    limit: env.rateLimit.authMax,
     standardHeaders: 'draft-7',
     legacyHeaders: false,
     message: { error: 'Too many requests, please try again later' },
   });
 
   const apiLimiter = rateLimit({
-    windowMs: 15 * 60 * 1000,
-    limit: 200,
+    windowMs: env.rateLimit.apiWindowMs,
+    limit: env.rateLimit.apiMax,
     standardHeaders: 'draft-7',
     legacyHeaders: false,
     message: { error: 'Too many requests, please try again later' },

@@ -18,7 +18,8 @@ This document captures the Phase 1 provider abstraction delivered for the worker
 - apps/worker/src/engine/providers/agent-provider.ts
 - apps/worker/src/engine/providers/openai-provider.ts
 - apps/worker/src/engine/execution/step-executor.ts
-- apps/worker/src/engine/providers/openai-provider.test.ts
+
+Note: source-level `*.test.ts` files were removed from this repository cleanup pass.
 
 ## Provider Contract
 

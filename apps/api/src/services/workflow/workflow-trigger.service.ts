@@ -65,6 +65,13 @@ export async function triggerWorkflow(opts: TriggerWorkflowOptions): Promise<Tri
         );
     }
 
+    if (versionId && !version.isPublished) {
+        throw new TriggerError(
+            'VERSION_NOT_PUBLISHED',
+            'Cannot trigger an unpublished workflow version. Publish it first.',
+        );
+    }
+
     const dag = version.dag as unknown as WorkflowDAG;
 
     if (!dag.steps || dag.steps.length === 0) {

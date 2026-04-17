@@ -1,10 +1,16 @@
-import { neon } from '@neondatabase/serverless';
-import { drizzle } from 'drizzle-orm/neon-http';
+import { Pool, neonConfig } from '@neondatabase/serverless';
+import { drizzle } from 'drizzle-orm/neon-serverless';
+import ws from 'ws';
 import * as schema from './schema.js';
+
+// In Node.js the serverless driver requires a WebSocket implementation.
+if (typeof globalThis.WebSocket === 'undefined') {
+    neonConfig.webSocketConstructor = ws;
+}
 
 export type ControlDb = ReturnType<typeof createControlDb>;
 
 export function createControlDb(controlDbUrl: string) {
-    const sql = neon(controlDbUrl);
-    return drizzle(sql, { schema });
+    const pool = new Pool({ connectionString: controlDbUrl });
+    return drizzle(pool, { schema });
 }

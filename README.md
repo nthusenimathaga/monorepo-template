@@ -140,20 +140,18 @@ Tenant-scoped routes require `Authorization: Bearer <access_token>` and `x-tenan
 | GET | /tenants/current | Return current tenant context, role, permissions |
 | GET | /tenants/events | Tenant event log |
 | POST | /tenants/migrate | Queue tenant schema migration (requires `projects:update`) |
-| GET | /workflows | List workflows (tenant-scoped) |
-| POST | /workflows | Create workflow |
-| GET | /workflows/:id | Get workflow |
-| PATCH | /workflows/:id | Update workflow |
-| DELETE | /workflows/:id | Soft-delete workflow |
-| GET | /workflows/:id/versions | List versions |
-| POST | /workflows/:id/versions | Create version |
-| POST | /workflows/:id/versions/:vId/publish | Publish a version |
-| POST | /workflows/:id/trigger | Trigger a workflow run |
-| GET | /workflows/:id/runs | List runs |
-| GET | /workflows/:id/runs/:runId | Get run |
-| GET | /workflows/:id/runs/:runId/steps | Get step runs |
-| GET | /workflows/:id/runs/:runId/logs | Get step run logs |
-| POST | /workflows/:id/runs/:runId/cancel | Cancel a run |
+| GET | /api/workflows | List workflows (tenant-scoped) |
+| POST | /api/workflows | Create workflow |
+| GET | /api/workflows/:workflowId | Get workflow |
+| PUT | /api/workflows/:workflowId | Update workflow |
+| DELETE | /api/workflows/:workflowId | Soft-delete workflow |
+| POST | /api/workflows/:workflowId/versions | Create version |
+| PUT | /api/workflows/versions/:versionId/publish | Publish a version |
+| POST | /api/workflows/:workflowId/trigger | Trigger a workflow run |
+| GET | /api/workflows/:workflowId/runs | List runs |
+| GET | /api/workflows/runs/:runId | Get run |
+| GET | /api/workflows/runs/:runId/logs | Get step run logs |
+| POST | /api/workflows/runs/:runId/cancel | Cancel a run |
 | GET | /api/secrets | List tenant secret keys (no plaintext values) |
 | POST | /api/secrets | Create/rotate tenant secret |
 | DELETE | /api/secrets/:key | Delete tenant secret |

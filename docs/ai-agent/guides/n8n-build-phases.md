@@ -7,9 +7,11 @@ This document turns the rebuild strategy into an execution plan with clear seque
 - Lock initial tool surface area:
   - fetch URL
   - get run context
+  - get workflow context
   - list workflows
   - trigger workflow
-  - send email/SMS
+  - schedule follow-up
+  - call REST API
 - Define hard limits:
   - max iterations
   - max tool calls per step
@@ -52,9 +54,7 @@ These tools allow the agent to create, inspect, and trigger multi-step automatio
   - `delay_seconds` (number, optional): If trigger_type is "scheduled", delay before execution.
   - `condition` (string, optional): If trigger_type is "conditional", a simple JS expression to evaluate against run context.
   - `input_data` (object, optional): JSON payload to pass as workflow input.
-  - `wait_for_completion` (boolean, optional, default: false): Block until workflow finishes (immediate trigger only).
-  - `timeout_seconds` (number, optional, default: 300): Max wait time if blocking.
-- **Returns**: Workflow run ID, status, and optional final output (immediate/wait); queue ID (scheduled/conditional).
+- **Returns**: Workflow run ID and status (`queued`).
 - **Risk**: low (existing DAG engine, tenant-scoped)
 - **Auth**: Require workflow visibility in tenant.
 - **Phase**: 3 (Phase 3 output feeds back into same execution trace).
@@ -63,10 +63,9 @@ These tools allow the agent to create, inspect, and trigger multi-step automatio
 - **Purpose**: Discover available workflows by name, tag, or status.
 - **Input Schema**:
   - `search` (string, optional): Filter by name or description.
-  - `tags` (array, optional): Filter by tags.
   - `limit` (number, optional, default: 20, max: 100).
   - `offset` (number, optional, default: 0).
-- **Returns**: Array of workflow summaries with IDs, names, descriptions, tags.
+- **Returns**: Array of workflow summaries with IDs, names, and descriptions.
 - **Risk**: low (read-only)
 - **Auth**: Tenant-scoped visibility.
 - **Phase**: 2.
@@ -93,17 +92,7 @@ These tools allow the agent to create, inspect, and trigger multi-step automatio
 - **Auth**: Tenant-scoped.
 - **Phase**: 4 (post-basic-loop, safer with observability in place).
 
-#### `request_approval`
-- **Purpose**: Pause execution and wait for a human to approve before proceeding.
-- **Input Schema**:
-  - `title` (string, required): Approval request title.
-  - `description` (string, optional): Details.
-  - `approvers` (array, required): User IDs or role names.
-  - `timeout_seconds` (number, optional, default: 3600): Max wait.
-- **Returns**: Approval ID, decision, and approver identity.
-- **Risk**: medium (blocks execution, identity-sensitive)
-- **Auth**: Only authorized requesters can create high-risk approvals.
-- **Phase**: 5 (workflow hardening; gated approvals).
+`request_approval` is not part of the current implemented tool surface.
 
 ---
 
@@ -178,7 +167,7 @@ Phase 1 implementation artifacts:
 - provider contract: `apps/worker/src/engine/providers/agent-provider.ts`
 - OpenAI adapter: `apps/worker/src/engine/providers/openai-provider.ts`
 - integration point: `apps/worker/src/engine/execution/step-executor.ts`
-- unit tests: `apps/worker/src/engine/providers/openai-provider.test.ts`
+- source-level `*.test.ts` files were removed in the current codebase cleanup
 
 ## Phase 2: Tool Registry and Secure Tool Execution (3-5 days)
 
@@ -200,7 +189,7 @@ Phase 2 implementation artifacts:
 - tool executor: `apps/worker/src/engine/tools/tool-executor.ts`
 - ai_agent integration: `apps/worker/src/engine/execution/step-executor.ts`
 - runtime context wiring: `apps/worker/src/index.ts`
-- negative tests: `apps/worker/src/engine/tools/tool-executor.test.ts`
+- source-level `*.test.ts` files were removed in the current codebase cleanup
 
 ## Phase 3: Agent Loop in ai_agent Step (3-5 days)
 
