@@ -93,5 +93,11 @@ export async function sendWorkflowStepMessagesBatch(
         }),
     );
 
+    const failed = results.flatMap((r) => r.Failed ?? []);
+    if (failed.length > 0) {
+        const preview = failed.slice(0, 3).map((f) => `${f.Id}:${f.Code}:${f.Message}`).join('; ');
+        throw new Error(`SQS batch send failed for ${failed.length} message(s): ${preview}`);
+    }
+
     return results.flatMap((r) => r.Successful?.map((s) => s.MessageId) ?? []);
 }

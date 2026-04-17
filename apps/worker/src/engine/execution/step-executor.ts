@@ -11,6 +11,7 @@ import {
 import { AgentProviderError, createAgentProvider, type AgentMessage, type AgentToolCall } from '../providers/agent-provider.js';
 import { executeToolCall, type ToolExecutionResult } from '../tools/tool-executor.js';
 import type { ToolExecutionRuntime } from '../tools/tool-registry.js';
+import { incrementAgentRun, incrementAgentToolCall } from './agent-quota.js';
 
 type ConditionOperator = 'eq' | 'neq' | 'gt' | 'gte' | 'lt' | 'lte' | 'contains' | 'exists';
 
@@ -66,10 +67,6 @@ export async function executeStep(
 
             case 'delay':
                 result = await executeDelayStep(step, context);
-                break;
-
-            case 'http':
-                result = { success: false, error: { code: 'NOT_IMPLEMENTED', message: 'HTTP step handler not implemented in Phase 1' } };
                 break;
 
             case 'condition':
@@ -195,6 +192,28 @@ async function executeAIAgentStep(
     context: Record<string, unknown>,
     runtime: ToolExecutionRuntime,
 ): Promise<StepExecutionResult> {
+    if (!runtime.aiAgentPolicy.enabled) {
+        return {
+            success: false,
+            error: {
+                code: 'AI_AGENT_DISABLED',
+                message: 'AI agent execution is disabled for this tenant',
+            },
+        };
+    }
+
+    const runQuota = incrementAgentRun(runtime.tenantId, runtime.aiAgentPolicy.maxRunsPerHour);
+    if (!runQuota.ok) {
+        return {
+            success: false,
+            error: {
+                code: 'QUOTA_EXCEEDED',
+                message: 'AI agent runs-per-hour quota exceeded for this tenant',
+                details: { retryAfterMs: runQuota.retryAfterMs, bucket: 'runs' },
+            },
+        };
+    }
+
     const configResult = parseAIAgentConfig(step.config);
     if (!configResult.ok) {
         return {
@@ -358,6 +377,26 @@ async function executeAIAgentStep(
         // Execute tool calls sequentially so each can be individually timed and logged
         const iterationToolResults: ToolExecutionResult[] = [];
         for (const toolCall of iterationToolCalls) {
+            const toolQuota = incrementAgentToolCall(runtime.tenantId, runtime.aiAgentPolicy.maxToolCallsPerHour);
+            if (!toolQuota.ok) {
+                iterationToolResults.push({
+                    toolCallId: toolCall.id,
+                    toolName: toolCall.name,
+                    success: false,
+                    error: {
+                        code: 'QUOTA_EXCEEDED',
+                        message: 'AI agent tool-calls-per-hour quota exceeded for this tenant',
+                        details: { retryAfterMs: toolQuota.retryAfterMs, bucket: 'tool_calls' },
+                    },
+                });
+                agentLogger.warn({
+                    alert: 'AGENT_TOOL_QUOTA_EXCEEDED',
+                    tenantId: runtime.tenantId,
+                    retryAfterMs: toolQuota.retryAfterMs,
+                }, 'ai_agent tool-call quota exceeded');
+                continue;
+            }
+
             agentLogger.debug(
                 { iteration, toolCallId: toolCall.id, toolName: toolCall.name },
                 'ai_agent tool call start',

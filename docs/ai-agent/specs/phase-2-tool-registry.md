@@ -24,7 +24,8 @@ This document captures the Phase 2 tool registry and secure execution layer.
 - apps/worker/src/engine/tools/tool-executor.ts
 - apps/worker/src/engine/execution/step-executor.ts
 - apps/worker/src/index.ts
-- apps/worker/src/engine/tools/tool-executor.test.ts
+
+Note: source-level `*.test.ts` files were removed from this repository cleanup pass.
 
 ## Security Model in Runtime
 
@@ -48,6 +49,6 @@ Positive tests added for:
 
 - valid get_run_context execution path
 
-Run with:
+Run command retained in package scripts:
 
 - pnpm --filter @neon-monorepo/worker test

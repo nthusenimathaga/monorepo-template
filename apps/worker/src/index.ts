@@ -7,6 +7,9 @@ import { pollWorkflowMessages, pollDlqMessages, deleteDlqMessage, getDecryptedTe
 import { TenantConcurrencyLimiter } from './utils/tenant-concurrency.js';
 import { executeStep } from './engine/execution/step-executor.js';
 import { resolveNextSteps, isWorkflowComplete, getFinalWorkflowStatus } from './engine/execution/dag-resolver.js';
+import { loadTenantAIAgentPolicy } from './engine/execution/tenant-ai-agent-policy.js';
+import { createSecretResolver } from './engine/tools/secrets-resolver.js';
+import { redactSensitive } from './utils/redact.js';
 import type { WorkflowStepMessage } from '@neon-monorepo/sqs';
 import type { WorkflowDAG } from './types/workflow.js';
 import type { ToolExecutionRuntime } from './engine/tools/tool-registry.js';
@@ -170,6 +173,8 @@ async function handleWorkflowStepMessage(
             .set({ status: 'running', startedAt: workflowRun.startedAt ?? startedAt })
             .where(eq(tenantSchema.workflowRuns.id, workflowRunId));
 
+        const aiAgentPolicy = await loadTenantAIAgentPolicy(controlDb, tenantId);
+
         const toolRuntime: ToolExecutionRuntime = {
             tenantId,
             workflowRunId,
@@ -178,8 +183,10 @@ async function handleWorkflowStepMessage(
             stepType: step.type,
             context,
             allowedOutboundDomains: extractAllowedOutboundDomains(step.config),
+            aiAgentPolicy,
             tenantDb,
             enqueueMessages: async (messages) => sendWorkflowStepMessagesBatch(messages, env.sqs.workflowQueueUrl),
+            resolveSecret: createSecretResolver(controlDb, tenantId),
         };
 
         // Execute step
@@ -242,10 +249,13 @@ async function handleWorkflowStepMessage(
         }
 
         // Persist result and log in parallel
+        const safeOutput = result.output ? redactSensitive(result.output) : null;
+        const safeError = result.error ? redactSensitive(result.error) : null;
+        const safeMetadata = redactSensitive(result.error ?? result.output ?? null);
         await Promise.all([
             tenantDb
                 .update(tenantSchema.workflowStepRuns)
-                .set({ status: stepStatus, output: result.output ?? null, error: result.error ?? null, completedAt: now, attempt })
+                .set({ status: stepStatus, output: safeOutput, error: safeError, completedAt: now, attempt })
                 .where(
                     and(
                         eq(tenantSchema.workflowStepRuns.runId, workflowRunId),
@@ -260,7 +270,7 @@ async function handleWorkflowStepMessage(
                 message: result.success
                     ? `Step "${stepKey}" completed`
                     : `Step "${stepKey}" failed: ${result.error?.message}`,
-                metadata: result.error ?? result.output ?? null,
+                metadata: safeMetadata,
             }),
         ]);
 

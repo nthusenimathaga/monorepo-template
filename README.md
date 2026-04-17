@@ -70,6 +70,8 @@ Required values:
 - `BULKSMS_TOKEN_ID` + `BULKSMS_TOKEN_SECRET`
 - `SQS_WORKFLOW_QUEUE_URL`
 
+AI agent enablement and quotas are configured per tenant in control DB (`tenants.ai_agent_enabled`, `tenants.ai_agent_max_runs_per_hour`, `tenants.ai_agent_max_tool_calls_per_hour`).
+
 Optional:
 - `JWT_ACCESS_EXPIRY` (default `15m`)
 - `JWT_REFRESH_EXPIRY` (default `30d`)
@@ -152,6 +154,9 @@ Tenant-scoped routes require `Authorization: Bearer <access_token>` and `x-tenan
 | GET | /workflows/:id/runs/:runId/steps | Get step runs |
 | GET | /workflows/:id/runs/:runId/logs | Get step run logs |
 | POST | /workflows/:id/runs/:runId/cancel | Cancel a run |
+| GET | /api/secrets | List tenant secret keys (no plaintext values) |
+| POST | /api/secrets | Create/rotate tenant secret |
+| DELETE | /api/secrets/:key | Delete tenant secret |
 
 ## Root Scripts
 

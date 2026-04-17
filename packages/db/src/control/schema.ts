@@ -39,6 +39,9 @@ export const tenants = pgTable('tenants', {
     slug: text('slug').notNull().unique(),
     status: tenantStatusEnum('status').notNull().default('provisioning'),
     region: text('region').default('aws-eu-central-1'),
+    aiAgentEnabled: boolean('ai_agent_enabled').notNull().default(true),
+    aiAgentMaxRunsPerHour: integer('ai_agent_max_runs_per_hour').notNull().default(500),
+    aiAgentMaxToolCallsPerHour: integer('ai_agent_max_tool_calls_per_hour').notNull().default(5000),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
 });
@@ -58,6 +61,31 @@ export const tenantProjects = pgTable('tenant_projects', {
     schemaVersion: integer('schema_version').default(0),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
 });
+
+// --- Tenant Secrets (API credentials / auth keys used by workflow tools) ---
+
+export const tenantSecrets = pgTable(
+    'tenant_secrets',
+    {
+        id: uuid('id').defaultRandom().primaryKey(),
+        tenantId: uuid('tenant_id')
+            .notNull()
+            .references(() => tenants.id, { onDelete: 'cascade' }),
+        key: text('key').notNull(),
+        encryptedValue: text('encrypted_value').notNull(),
+        valueIv: text('value_iv').notNull(),
+        valueTag: text('value_tag').notNull(),
+        description: text('description'),
+        createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+        updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+    },
+    (table) => ({
+        tenantSecretKeyUnique: uniqueIndex('tenant_secrets_tenant_key_uidx').on(
+            table.tenantId,
+            table.key,
+        ),
+    }),
+);
 
 // --- Tenant Events ---
 

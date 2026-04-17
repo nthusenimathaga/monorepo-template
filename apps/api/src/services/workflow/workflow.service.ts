@@ -119,26 +119,24 @@ export async function publishWorkflowVersion(tenantDb: TenantDb, versionId: stri
 
     if (!target) return null;
 
-    // Atomically unpublish all other versions for this workflow and publish the target
-    return tenantDb.transaction(async (tx) => {
-        await tx
-            .update(tenantSchema.workflowVersions)
-            .set({ isPublished: false })
-            .where(
-                and(
-                    eq(tenantSchema.workflowVersions.workflowId, target.workflowId),
-                    eq(tenantSchema.workflowVersions.isPublished, true),
-                ),
-            );
+    // Neon HTTP driver does not support transactions; perform sequential updates.
+    await tenantDb
+        .update(tenantSchema.workflowVersions)
+        .set({ isPublished: false })
+        .where(
+            and(
+                eq(tenantSchema.workflowVersions.workflowId, target.workflowId),
+                eq(tenantSchema.workflowVersions.isPublished, true),
+            ),
+        );
 
-        const [published] = await tx
-            .update(tenantSchema.workflowVersions)
-            .set({ isPublished: true })
-            .where(eq(tenantSchema.workflowVersions.id, versionId))
-            .returning();
+    const [published] = await tenantDb
+        .update(tenantSchema.workflowVersions)
+        .set({ isPublished: true })
+        .where(eq(tenantSchema.workflowVersions.id, versionId))
+        .returning();
 
-        return published ?? null;
-    });
+    return published ?? null;
 }
 
 // --- Workflow Runs ---

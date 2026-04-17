@@ -2,6 +2,7 @@ import { and, desc, eq } from 'drizzle-orm';
 import { tenantSchema, type TenantDb } from '@neon-monorepo/db';
 import type { WorkflowStepMessage } from '@neon-monorepo/sqs';
 import { AI_AGENT_TOOL_CATALOG, type AIAgentToolName } from './ai-agent-tools.js';
+import type { TenantAIAgentPolicy } from '../types/ai-agent-policy.js';
 
 export interface ToolExecutionRuntime {
     tenantId: string;
@@ -11,8 +12,15 @@ export interface ToolExecutionRuntime {
     stepType: string;
     context: Record<string, unknown>;
     allowedOutboundDomains: string[];
+    aiAgentPolicy: TenantAIAgentPolicy;
     tenantDb: TenantDb;
     enqueueMessages: (messages: WorkflowStepMessage[]) => Promise<unknown>;
+    /**
+     * Resolve a named tenant secret (e.g. bearer token for a third-party API).
+     * Implementations must never log the returned value. Returns null if the
+     * named key is not registered for this tenant.
+     */
+    resolveSecret: (key: string) => Promise<string | null>;
     /** Correlation ID for the ai_agent loop. Set by executeAIAgentStep; undefined for non-agent steps. */
     agentLoopId?: string;
 }
@@ -49,13 +57,10 @@ interface TriggerWorkflowArgs {
     delay_seconds?: number;
     condition?: string;
     input_data?: Record<string, unknown>;
-    wait_for_completion?: boolean;
-    timeout_seconds?: number;
 }
 
 interface ListWorkflowsArgs {
     search?: string;
-    tags?: string[];
     limit?: number;
     offset?: number;
 }
@@ -70,13 +75,6 @@ interface ScheduleFollowupArgs {
     step_key?: string;
     workflow_id?: string;
     payload?: Record<string, unknown>;
-}
-
-interface RequestApprovalArgs {
-    title: string;
-    description?: string;
-    approvers: string[];
-    timeout_seconds?: number;
 }
 
 interface CallRestApiArgs {
@@ -94,12 +92,6 @@ interface FetchUrlArgs {
     method?: 'GET';
     headers?: Record<string, string>;
     timeout_seconds?: number;
-}
-
-interface SendEmailSmsArgs {
-    channel: 'email' | 'sms';
-    to: string;
-    message: string;
 }
 
 const TOOL_TIMEOUT_MAX_SECONDS = 60;
@@ -208,17 +200,15 @@ const definitions: GenericToolDefinition[] = [
             additionalProperties: false,
             properties: {
                 search: { type: 'string' },
-                tags: { type: 'array', items: { type: 'string' } },
                 limit: { type: 'number' },
                 offset: { type: 'number' },
             },
         },
         parseArgs: (args) => {
-            const parsed = parseStrictObject(args, ['search', 'tags', 'limit', 'offset'], 'list_workflows');
+            const parsed = parseStrictObject(args, ['search', 'limit', 'offset'], 'list_workflows');
             if (!parsed.ok) return parsed;
 
             const search = parsed.value['search'];
-            const tags = parsed.value['tags'];
             const limit = parsed.value['limit'];
             const offset = parsed.value['offset'];
             const hasLimit = limit !== undefined;
@@ -228,9 +218,6 @@ const definitions: GenericToolDefinition[] = [
 
             if (search !== undefined && typeof search !== 'string') {
                 return invalidArgs('list_workflows', 'search must be a string');
-            }
-            if (tags !== undefined && (!Array.isArray(tags) || tags.some((tag) => typeof tag !== 'string'))) {
-                return invalidArgs('list_workflows', 'tags must be an array of strings');
             }
             if (hasLimit && (!Number.isInteger(limitNumber) || limitNumber < 1 || limitNumber > 100)) {
                 return invalidArgs('list_workflows', 'limit must be an integer between 1 and 100');
@@ -243,7 +230,6 @@ const definitions: GenericToolDefinition[] = [
                 ok: true,
                 value: {
                     search,
-                    tags: tags as string[] | undefined,
                     limit: hasLimit ? limitNumber : 20,
                     offset: hasOffset ? offsetNumber : 0,
                 } as ListWorkflowsArgs,
@@ -272,7 +258,7 @@ const definitions: GenericToolDefinition[] = [
                 );
             }
 
-            return { workflows: rows, ignored_tags_filter: args.tags ?? [] };
+            return { workflows: rows };
         },
     },
     {
@@ -407,39 +393,51 @@ const definitions: GenericToolDefinition[] = [
             const urlResult = authorizeUrl(runtime, args.endpoint);
             if (!urlResult.ok) return urlResult;
 
-            if (args.auth_key) {
-                return {
-                    ok: false,
-                    error: {
-                        code: 'AUTH_KEY_NOT_AVAILABLE',
-                        message: 'auth_key references require secrets-vault integration and are not available in this phase',
-                    },
-                };
-            }
-
             const hasAuthHeader = Object.keys(args.headers ?? {}).some((header) => header.toLowerCase() === 'authorization');
             if (hasAuthHeader) {
                 return {
                     ok: false,
                     error: {
                         code: 'AUTH_HEADER_NOT_ALLOWED',
-                        message: 'Raw Authorization headers are not allowed; use auth_key once secrets integration is available',
+                        message: 'Raw Authorization headers are not allowed; use auth_key with a tenant secret',
                     },
                 };
             }
 
+            if (args.auth_key) {
+                const exists = await runtime.resolveSecret(args.auth_key);
+                if (exists === null) {
+                    return {
+                        ok: false,
+                        error: {
+                            code: 'AUTH_KEY_NOT_FOUND',
+                            message: `auth_key "${args.auth_key}" is not registered for this tenant`,
+                        },
+                    };
+                }
+            }
+
             return { ok: true };
         },
-        execute: async (_runtime, args) => {
+        execute: async (runtime, args) => {
             const requestSize = byteSize(args.body ? JSON.stringify(args.body) : '');
             if (requestSize > CALL_REST_REQUEST_MAX_BYTES) {
                 throw new Error(`request body exceeds max size of ${CALL_REST_REQUEST_MAX_BYTES} bytes`);
             }
 
+            const outgoingHeaders: Record<string, string> = { ...(args.headers ?? {}) };
+            if (args.auth_key) {
+                const secret = await runtime.resolveSecret(args.auth_key);
+                if (secret === null) {
+                    throw new Error(`auth_key "${args.auth_key}" is not registered for this tenant`);
+                }
+                outgoingHeaders['Authorization'] = `Bearer ${secret}`;
+            }
+
             const result = await runHttpRequest({
                 endpoint: args.endpoint,
                 method: args.method ?? 'GET',
-                headers: args.headers,
+                headers: outgoingHeaders,
                 query: args.query_params,
                 body: args.body,
                 timeoutSeconds: args.timeout_seconds ?? 30,
@@ -462,14 +460,12 @@ const definitions: GenericToolDefinition[] = [
                 delay_seconds: { type: 'number' },
                 condition: { type: 'string' },
                 input_data: { type: 'object' },
-                wait_for_completion: { type: 'boolean' },
-                timeout_seconds: { type: 'number' },
             },
         },
         parseArgs: (args) => {
             const parsed = parseStrictObject(
                 args,
-                ['workflow_id', 'trigger_type', 'delay_seconds', 'condition', 'input_data', 'wait_for_completion', 'timeout_seconds'],
+                ['workflow_id', 'trigger_type', 'delay_seconds', 'condition', 'input_data'],
                 'trigger_workflow',
             );
             if (!parsed.ok) return parsed;
@@ -499,16 +495,6 @@ const definitions: GenericToolDefinition[] = [
                 return invalidArgs('trigger_workflow', 'input_data must be an object');
             }
 
-            const wait = parsed.value['wait_for_completion'];
-            if (wait !== undefined && typeof wait !== 'boolean') {
-                return invalidArgs('trigger_workflow', 'wait_for_completion must be a boolean');
-            }
-
-            const timeoutSeconds = parsed.value['timeout_seconds'];
-            if (timeoutSeconds !== undefined && (!Number.isInteger(timeoutSeconds) || Number(timeoutSeconds) < 1 || Number(timeoutSeconds) > 600)) {
-                return invalidArgs('trigger_workflow', 'timeout_seconds must be an integer between 1 and 600');
-            }
-
             return {
                 ok: true,
                 value: {
@@ -517,8 +503,6 @@ const definitions: GenericToolDefinition[] = [
                     delay_seconds: delaySeconds as number | undefined,
                     condition: condition as string | undefined,
                     input_data: inputData as Record<string, unknown> | undefined,
-                    wait_for_completion: (wait as boolean | undefined) ?? false,
-                    timeout_seconds: timeoutSeconds as number | undefined,
                 } as TriggerWorkflowArgs,
             };
         },
@@ -628,7 +612,7 @@ const definitions: GenericToolDefinition[] = [
             return {
                 workflow_id: args.workflow_id,
                 run_id: run?.id,
-                status: args.wait_for_completion ? 'queued_wait_not_supported' : 'queued',
+                status: 'queued',
             };
         },
     },
@@ -698,109 +682,6 @@ const definitions: GenericToolDefinition[] = [
                 delay_seconds: args.delay_seconds,
             };
         },
-    },
-    {
-        name: 'request_approval',
-        description: getDescription('request_approval'),
-        inputSchema: {
-            type: 'object',
-            additionalProperties: false,
-            required: ['title', 'approvers'],
-            properties: {
-                title: { type: 'string' },
-                description: { type: 'string' },
-                approvers: { type: 'array', items: { type: 'string' } },
-                timeout_seconds: { type: 'number' },
-            },
-        },
-        parseArgs: (args) => {
-            const parsed = parseStrictObject(args, ['title', 'description', 'approvers', 'timeout_seconds'], 'request_approval');
-            if (!parsed.ok) return parsed;
-
-            const title = parsed.value['title'];
-            const description = parsed.value['description'];
-            const approvers = parsed.value['approvers'];
-            const timeout = parsed.value['timeout_seconds'];
-
-            if (typeof title !== 'string' || title.trim().length === 0) {
-                return invalidArgs('request_approval', 'title is required');
-            }
-            if (description !== undefined && typeof description !== 'string') {
-                return invalidArgs('request_approval', 'description must be a string');
-            }
-            if (!Array.isArray(approvers) || approvers.length === 0 || approvers.some((value) => typeof value !== 'string' || value.trim().length === 0)) {
-                return invalidArgs('request_approval', 'approvers must be a non-empty array of strings');
-            }
-            if (timeout !== undefined && (!Number.isInteger(timeout) || Number(timeout) < 60 || Number(timeout) > 86_400)) {
-                return invalidArgs('request_approval', 'timeout_seconds must be an integer between 60 and 86400');
-            }
-
-            return {
-                ok: true,
-                value: {
-                    title,
-                    description: description as string | undefined,
-                    approvers: approvers as string[],
-                    timeout_seconds: timeout as number | undefined,
-                } as RequestApprovalArgs,
-            };
-        },
-        authorize: async (runtime) => requireTenantRuntime(runtime),
-        execute: async (_runtime, args) => ({
-            approval_id: `approval_${Date.now()}`,
-            decision: 'pending',
-            approvers: args.approvers,
-            timeout_seconds: args.timeout_seconds ?? 3600,
-            note: 'Approval workflow integration is pending; this request is logged as pending only.',
-        }),
-    },
-    {
-        name: 'send_email_sms',
-        description: getDescription('send_email_sms'),
-        inputSchema: {
-            type: 'object',
-            additionalProperties: false,
-            required: ['channel', 'to', 'message'],
-            properties: {
-                channel: { enum: ['email', 'sms'] },
-                to: { type: 'string' },
-                message: { type: 'string' },
-            },
-        },
-        parseArgs: (args) => {
-            const parsed = parseStrictObject(args, ['channel', 'to', 'message'], 'send_email_sms');
-            if (!parsed.ok) return parsed;
-
-            const channel = parsed.value['channel'];
-            const to = parsed.value['to'];
-            const message = parsed.value['message'];
-
-            if (channel !== 'email' && channel !== 'sms') {
-                return invalidArgs('send_email_sms', 'channel must be email or sms');
-            }
-            if (typeof to !== 'string' || to.trim().length === 0) {
-                return invalidArgs('send_email_sms', 'to is required');
-            }
-            if (typeof message !== 'string' || message.trim().length === 0) {
-                return invalidArgs('send_email_sms', 'message is required');
-            }
-
-            return {
-                ok: true,
-                value: {
-                    channel,
-                    to,
-                    message,
-                } as SendEmailSmsArgs,
-            };
-        },
-        authorize: async (runtime) => requireTenantRuntime(runtime),
-        execute: async (_runtime, args) => ({
-            status: 'queued_not_implemented',
-            channel: args.channel,
-            to: args.to,
-            note: 'Messaging tool is registered but provider dispatch integration is pending.',
-        }),
     },
 ];
 
@@ -918,7 +799,7 @@ async function runHttpRequest(options: {
 
         return {
             status: response.status,
-            headers: Object.fromEntries(response.headers.entries()),
+            headers: stripSensitiveResponseHeaders(Object.fromEntries(response.headers.entries())),
             body: parsed,
         };
     } catch (error) {
@@ -1030,4 +911,22 @@ function isDisallowedHost(hostname: string): boolean {
 
 function byteSize(value: string): number {
     return Buffer.byteLength(value, 'utf8');
+}
+
+const SENSITIVE_RESPONSE_HEADERS = new Set([
+    'authorization',
+    'proxy-authorization',
+    'set-cookie',
+    'cookie',
+    'x-api-key',
+    'x-auth-token',
+]);
+
+function stripSensitiveResponseHeaders(headers: Record<string, string>): Record<string, string> {
+    const out: Record<string, string> = {};
+    for (const [key, value] of Object.entries(headers)) {
+        if (SENSITIVE_RESPONSE_HEADERS.has(key.toLowerCase())) continue;
+        out[key] = value;
+    }
+    return out;
 }

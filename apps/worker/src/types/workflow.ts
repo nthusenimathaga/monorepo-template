@@ -1,7 +1,7 @@
 /**
  * Step type enumeration
  */
-export type StepType = 'http' | 'delay' | 'condition' | 'ai_agent' | 'trigger';
+export type StepType = 'delay' | 'condition' | 'ai_agent' | 'trigger';
 
 /**
  * Step configuration within a DAG
