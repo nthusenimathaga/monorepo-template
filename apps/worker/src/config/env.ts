@@ -41,11 +41,41 @@ export const env = {
         workflowDlqUrl: process.env['SQS_WORKFLOW_DLQ_URL'] || '',
     },
 
+    // Redis used exclusively for distributed quota counters.
+    // Prod: AWS ElastiCache. Dev: local docker redis (compose service).
+    // Kept separate from any "system" Redis so quota load never impacts app caches.
+    quotaRedis: {
+        host: process.env['QUOTA_REDIS_HOST'] || 'localhost',
+        port: parseInt(process.env['QUOTA_REDIS_PORT'] || '6379', 10),
+        password: process.env['QUOTA_REDIS_PASSWORD'] || undefined,
+        db: parseInt(process.env['QUOTA_REDIS_DB'] || '1', 10),
+        tls: process.env['QUOTA_REDIS_TLS'] === 'true',
+        keyPrefix: process.env['QUOTA_REDIS_KEY_PREFIX'] || 'quota:',
+    },
+
     // Worker config
     worker: {
         concurrency: parseInt(process.env['WORKER_CONCURRENCY'] || '10', 10),
         pollIntervalMs: parseInt(process.env['WORKER_POLL_INTERVAL_MS'] || '1000', 10),
         stepTimeoutMs: parseInt(process.env['WORKER_STEP_TIMEOUT_MS'] || '300000', 10), // 5 min
+        healthPort: parseInt(process.env['WORKER_HEALTH_PORT'] || '9090', 10),
+    },
+
+    observability: {
+        sentryDsn: process.env['SENTRY_DSN'] || '',
+        sentryEnvironment: process.env['SENTRY_ENVIRONMENT'] || process.env['NODE_ENV'] || 'development',
+        sentryRelease: process.env['SENTRY_RELEASE'] || undefined,
+        sentryTracesSampleRate: parseFloat(process.env['SENTRY_TRACES_SAMPLE_RATE'] || '0'),
+        honeycombApiKey: process.env['HONEYCOMB_API_KEY'] || '',
+        honeycombDataset: process.env['HONEYCOMB_DATASET'] || 'neon-monorepo',
+        // Worker runs AI agents — keep more samples than API to see agent behavior.
+        honeycombSampleRate: parseInt(process.env['HONEYCOMB_SAMPLE_RATE'] || '5', 10),
+        serviceName: process.env['OTEL_SERVICE_NAME'] || 'neon-monorepo-worker',
+        // Grafana Cloud Loki (50GB/mo free). Blank to disable — stdout-only.
+        lokiUrl: process.env['LOKI_URL'] || '',
+        lokiUsername: process.env['LOKI_USERNAME'] || '',
+        lokiApiKey: process.env['LOKI_API_KEY'] || '',
+        lokiBatchIntervalSec: parseInt(process.env['LOKI_BATCH_INTERVAL_SEC'] || '5', 10),
     },
 } as const;
 

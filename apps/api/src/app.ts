@@ -4,6 +4,7 @@ import cors from 'cors';
 import helmet from 'helmet';
 import pinoHttp from 'pino-http';
 import { rateLimit } from 'express-rate-limit';
+import * as Sentry from '@sentry/node';
 import { logger } from './config/logger.js';
 import { env } from './config/env.js';
 import { healthRouter } from './routes/health.js';
@@ -103,6 +104,13 @@ export function createApp(): express.Express {
       requestId: req.id,
     });
   });
+
+  // Sentry Express error handler — must sit before any other error middleware
+  // so it captures unhandled exceptions from route handlers. No-op when Sentry
+  // is not configured (SENTRY_DSN unset).
+  if (env.observability.sentryDsn) {
+    Sentry.setupExpressErrorHandler(app);
+  }
 
   // Global error handler
   app.use((err: Error, req: Request, res: Response, _next: NextFunction) => {

@@ -39,6 +39,11 @@
     "onlyBuiltDependencies": [
       "esbuild",
       "lightningcss"
-    ]
+    ],
+    "overrides": {
+      "@opentelemetry/api": "1.8.0",
+      "@types/pg": "8.15.6",
+      "drizzle-orm": "0.36.4"
+    }
   }
 }

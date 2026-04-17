@@ -211,7 +211,7 @@ function createRuntime(workerIndex: number, workflowIndex: number): ToolExecutio
         stepType: 'ai_agent',
         context: {},
         allowedOutboundDomains: ['api.openai.com'],
-        aiAgentPolicy: { enabled: true, maxRunsPerHour: 500, maxToolCallsPerHour: 5000 },
+        aiAgentPolicy: { enabled: true, maxRunsPerHour: 500, maxToolCallsPerHour: 5000, maxOutboundCallsPerHour: 1000, maxConcurrentSteps: 20 },
         tenantDb: {} as never,
         enqueueMessages: async () => ({ queued: 0 }),
         resolveSecret: async () => null,

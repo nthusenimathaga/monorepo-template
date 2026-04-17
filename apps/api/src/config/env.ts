@@ -69,6 +69,25 @@ export const env = {
     workflowQueueUrl: process.env['SQS_WORKFLOW_QUEUE_URL'] || '',
     workflowDlqUrl: process.env['SQS_WORKFLOW_DLQ_URL'] || '',
   },
+
+  observability: {
+    sentryDsn: process.env['SENTRY_DSN'] || '',
+    sentryEnvironment: process.env['SENTRY_ENVIRONMENT'] || process.env['NODE_ENV'] || 'development',
+    sentryRelease: process.env['SENTRY_RELEASE'] || undefined,
+    sentryTracesSampleRate: parseFloat(process.env['SENTRY_TRACES_SAMPLE_RATE'] || '0'),
+    honeycombApiKey: process.env['HONEYCOMB_API_KEY'] || '',
+    honeycombDataset: process.env['HONEYCOMB_DATASET'] || 'neon-monorepo',
+    // Integer sample rate where 1 keeps every span, 10 keeps 1-in-10, etc.
+    // API traffic is cheaper to sample more aggressively.
+    honeycombSampleRate: parseInt(process.env['HONEYCOMB_SAMPLE_RATE'] || '10', 10),
+    serviceName: process.env['OTEL_SERVICE_NAME'] || 'neon-monorepo-api',
+    // Grafana Cloud Loki — free tier is 50GB/mo. Leave LOKI_URL blank to disable.
+    // Example URL: https://logs-prod-us-central1.grafana.net
+    lokiUrl: process.env['LOKI_URL'] || '',
+    lokiUsername: process.env['LOKI_USERNAME'] || '',
+    lokiApiKey: process.env['LOKI_API_KEY'] || '',
+    lokiBatchIntervalSec: parseInt(process.env['LOKI_BATCH_INTERVAL_SEC'] || '5', 10),
+  },
 } as const;
 
 export type Env = typeof env;

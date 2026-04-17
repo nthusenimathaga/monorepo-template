@@ -1,3 +1,13 @@
+// OpenTelemetry must be initialized first so auto-instrumentation can patch
+// node core modules (http, express, ...) before the app imports them.
+import { initOtel, shutdownOtel } from './config/otel.js';
+initOtel();
+
+// Sentry runs second \u2014 when Honeycomb owns OTel, Sentry is told to skip its
+// own OTel setup so the two SDKs don't collide.
+import { initSentry, Sentry } from './config/sentry.js';
+initSentry();
+
 import { createApp } from './app.js';
 import { env, validateEnv } from './config/env.js';
 import { logger } from './config/logger.js';
@@ -35,6 +45,18 @@ async function main(): Promise<void> {
       logger.error({ err }, 'Error closing Redis during shutdown');
     }
 
+    try {
+      await Sentry.flush(2000);
+    } catch (err) {
+      logger.error({ err }, 'Error flushing Sentry during shutdown');
+    }
+
+    try {
+      await shutdownOtel();
+    } catch (err) {
+      logger.error({ err }, 'Error shutting down OpenTelemetry during shutdown');
+    }
+
     // Force exit after timeout
     setTimeout(() => {
       logger.error('Forced exit after timeout');
@@ -50,12 +72,15 @@ async function main(): Promise<void> {
 
 // Unhandled rejection / uncaught exception logging
 process.on('unhandledRejection', (reason) => {
+  Sentry.captureException(reason);
   logger.error({ reason }, 'Unhandled rejection');
 });
 
 process.on('uncaughtException', (err) => {
+  Sentry.captureException(err);
   logger.fatal({ err }, 'Uncaught exception — shutting down');
-  process.exit(1);
+  // Give Sentry a moment to flush before exit.
+  void Sentry.flush(2000).finally(() => process.exit(1));
 });
 
 main().catch((err) => {

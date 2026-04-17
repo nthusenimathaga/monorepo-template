@@ -2,6 +2,7 @@ import type { WorkflowStep, StepExecutionResult } from '../../types/workflow.js'
 import { logger } from '../../config/logger.js';
 import { env } from '../../config/env.js';
 import { randomUUID } from 'node:crypto';
+import { trace, SpanStatusCode } from '@opentelemetry/api';
 import {
     AI_AGENT_TOOL_CATALOG,
     AI_AGENT_TOOL_NAMES,
@@ -11,7 +12,9 @@ import {
 import { AgentProviderError, createAgentProvider, type AgentMessage, type AgentToolCall } from '../providers/agent-provider.js';
 import { executeToolCall, type ToolExecutionResult } from '../tools/tool-executor.js';
 import type { ToolExecutionRuntime } from '../tools/tool-registry.js';
-import { incrementAgentRun, incrementAgentToolCall } from './agent-quota.js';
+import { incrementAgentRun, incrementAgentToolCall, incrementAgentOutboundCall, tryAcquireConcurrentAgentSlot, releaseConcurrentAgentSlot } from './agent-quota.js';
+
+const tracer = trace.getTracer('neon-monorepo-worker.ai-agent');
 
 type ConditionOperator = 'eq' | 'neq' | 'gt' | 'gte' | 'lt' | 'lte' | 'contains' | 'exists';
 
@@ -202,7 +205,7 @@ async function executeAIAgentStep(
         };
     }
 
-    const runQuota = incrementAgentRun(runtime.tenantId, runtime.aiAgentPolicy.maxRunsPerHour);
+    const runQuota = await incrementAgentRun(runtime.tenantId, runtime.aiAgentPolicy.maxRunsPerHour);
     if (!runQuota.ok) {
         return {
             success: false,
@@ -214,6 +217,41 @@ async function executeAIAgentStep(
         };
     }
 
+    const slotAcquired = await tryAcquireConcurrentAgentSlot(
+        runtime.tenantId,
+        runtime.aiAgentPolicy.maxConcurrentSteps,
+    );
+    if (!slotAcquired) {
+        logger.warn(
+            {
+                alert: 'AGENT_CONCURRENCY_EXCEEDED',
+                tenantId: runtime.tenantId,
+                limit: runtime.aiAgentPolicy.maxConcurrentSteps,
+            },
+            'ai_agent concurrent step limit exceeded',
+        );
+        return {
+            success: false,
+            error: {
+                code: 'QUOTA_EXCEEDED',
+                message: 'AI agent concurrent-steps quota exceeded for this tenant',
+                details: { bucket: 'concurrent_ai', limit: runtime.aiAgentPolicy.maxConcurrentSteps },
+            },
+        };
+    }
+
+    try {
+        return await runAIAgentStepBody(step, context, runtime);
+    } finally {
+        await releaseConcurrentAgentSlot(runtime.tenantId);
+    }
+}
+
+async function runAIAgentStepBody(
+    step: WorkflowStep,
+    context: Record<string, unknown>,
+    runtime: ToolExecutionRuntime,
+): Promise<StepExecutionResult> {
     const configResult = parseAIAgentConfig(step.config);
     if (!configResult.ok) {
         return {
@@ -310,16 +348,65 @@ async function executeAIAgentStep(
 
         let providerResponse;
         try {
-            providerResponse = await provider.generate({
-                model: config.model,
-                systemPrompt: config.systemPrompt,
-                userPrompt: prompt,
-                temperature: config.temperature,
-                tools: enabledTools,
-                timeoutMs: remainingMs,
-                maxRetries: AI_PROVIDER_MAX_RETRIES,
-                conversationHistory,
-            });
+            const outboundQuota = await incrementAgentOutboundCall(
+                runtime.tenantId,
+                runtime.aiAgentPolicy.maxOutboundCallsPerHour,
+            );
+            if (!outboundQuota.ok) {
+                agentLogger.warn({
+                    alert: 'AGENT_OUTBOUND_QUOTA_EXCEEDED',
+                    tenantId: runtime.tenantId,
+                    retryAfterMs: outboundQuota.retryAfterMs,
+                }, 'ai_agent outbound-call quota exceeded');
+                return {
+                    success: false,
+                    error: {
+                        code: 'QUOTA_EXCEEDED',
+                        message: 'AI agent outbound-calls-per-hour quota exceeded for this tenant',
+                        details: { retryAfterMs: outboundQuota.retryAfterMs, bucket: 'outbound' },
+                    },
+                };
+            }
+
+            providerResponse = await tracer.startActiveSpan(
+                'ai_agent.provider_call',
+                {
+                    attributes: {
+                        'ai.provider': config.provider,
+                        'ai.model': config.model,
+                        'ai.iteration': iteration,
+                        'tenant.id': runtime.tenantId,
+                        'workflow.run_id': runtime.workflowRunId,
+                        'workflow.step_key': runtime.stepKey,
+                    },
+                },
+                async (span) => {
+                    try {
+                        const response = await provider.generate({
+                            model: config.model,
+                            systemPrompt: config.systemPrompt,
+                            userPrompt: prompt,
+                            temperature: config.temperature,
+                            tools: enabledTools,
+                            timeoutMs: remainingMs,
+                            maxRetries: AI_PROVIDER_MAX_RETRIES,
+                            conversationHistory,
+                        });
+                        span.setAttribute('ai.stop_reason', response.stopReason);
+                        span.setAttribute('ai.tool_call_count', response.toolCalls.length);
+                        return response;
+                    } catch (err) {
+                        span.recordException(err as Error);
+                        span.setStatus({
+                            code: SpanStatusCode.ERROR,
+                            message: err instanceof Error ? err.message : String(err),
+                        });
+                        throw err;
+                    } finally {
+                        span.end();
+                    }
+                },
+            );
         } catch (error) {
             const errorCode = error instanceof AgentProviderError ? error.code : 'AI_PROVIDER_ERROR';
             agentLogger.error(
@@ -377,7 +464,7 @@ async function executeAIAgentStep(
         // Execute tool calls sequentially so each can be individually timed and logged
         const iterationToolResults: ToolExecutionResult[] = [];
         for (const toolCall of iterationToolCalls) {
-            const toolQuota = incrementAgentToolCall(runtime.tenantId, runtime.aiAgentPolicy.maxToolCallsPerHour);
+            const toolQuota = await incrementAgentToolCall(runtime.tenantId, runtime.aiAgentPolicy.maxToolCallsPerHour);
             if (!toolQuota.ok) {
                 iterationToolResults.push({
                     toolCallId: toolCall.id,
@@ -402,7 +489,39 @@ async function executeAIAgentStep(
                 'ai_agent tool call start',
             );
             const toolStart = Date.now();
-            const toolResult = await executeToolCall(toolCall, runtime, config.tools);
+            const toolResult = await tracer.startActiveSpan(
+                'ai_agent.tool_call',
+                {
+                    attributes: {
+                        'ai.tool.name': toolCall.name,
+                        'ai.tool.call_id': toolCall.id,
+                        'ai.iteration': iteration,
+                        'tenant.id': runtime.tenantId,
+                        'workflow.run_id': runtime.workflowRunId,
+                        'workflow.step_key': runtime.stepKey,
+                    },
+                },
+                async (span) => {
+                    try {
+                        const result = await executeToolCall(toolCall, runtime, config.tools);
+                        span.setAttribute('ai.tool.success', result.success);
+                        if (!result.success && result.error) {
+                            span.setAttribute('ai.tool.error_code', result.error.code);
+                            span.setStatus({ code: SpanStatusCode.ERROR, message: result.error.message });
+                        }
+                        return result;
+                    } catch (err) {
+                        span.recordException(err as Error);
+                        span.setStatus({
+                            code: SpanStatusCode.ERROR,
+                            message: err instanceof Error ? err.message : String(err),
+                        });
+                        throw err;
+                    } finally {
+                        span.end();
+                    }
+                },
+            );
             const toolLatencyMs = Date.now() - toolStart;
 
             agentLogger.info({

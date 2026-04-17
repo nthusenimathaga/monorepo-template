@@ -1,8 +1,20 @@
+// OpenTelemetry must be initialized first so auto-instrumentation can patch
+// modules (http, aws-sdk, ioredis, ...) before the app imports them.
+import { initOtel, shutdownOtel } from './config/otel.js';
+initOtel();
+
+// Sentry runs second. When Honeycomb owns OTel, Sentry is told to skip its
+// own OTel setup so the two SDKs don't collide on node core patching.
+import { initSentry, Sentry } from './config/sentry.js';
+initSentry();
+
 import { createControlDb, getTenantDb, tenantSchema } from '@neon-monorepo/db';
 import { sendWorkflowStepMessagesBatch } from '@neon-monorepo/sqs';
 import { and, eq } from 'drizzle-orm';
 import { logger } from './config/logger.js';
 import { env, validateEnv } from './config/env.js';
+import { getQuotaRedis, closeQuotaRedis } from './config/quota-redis.js';
+import { startWorkerHealthServer, stopWorkerHealthServer } from './config/health-server.js';
 import { pollWorkflowMessages, pollDlqMessages, deleteDlqMessage, getDecryptedTenantConnString } from './sqs/consumer.js';
 import { TenantConcurrencyLimiter } from './utils/tenant-concurrency.js';
 import { executeStep } from './engine/execution/step-executor.js';
@@ -13,8 +25,12 @@ import { redactSensitive } from './utils/redact.js';
 import type { WorkflowStepMessage } from '@neon-monorepo/sqs';
 import type { WorkflowDAG } from './types/workflow.js';
 import type { ToolExecutionRuntime } from './engine/tools/tool-registry.js';
+import type { Server } from 'node:http';
 
 type StepRunStatus = 'pending' | 'queued' | 'running' | 'completed' | 'failed' | 'skipped';
+
+// Module-scoped so both main() and shutdown() can reach it.
+let healthServer: Server | null = null;
 
 /**
  * Initialize worker and start polling SQS
@@ -28,6 +44,21 @@ async function main() {
     // Initialize control DB
     const controlDb = createControlDb(env.neon.controlDbUrl);
     logger.info('Control DB connection initialized');
+
+    // Eagerly connect the quota Redis client so the first AI agent run doesn't
+    // pay a cold-start penalty. A failure here is non-fatal: the quota guard
+    // falls back to in-memory counting when Redis is unreachable.
+    try {
+        const quotaRedis = getQuotaRedis();
+        await quotaRedis.ping();
+        logger.info('Quota Redis ping succeeded');
+    } catch (err) {
+        logger.warn({ err }, 'Quota Redis unavailable at startup — quotas will use in-memory fallback');
+    }
+
+    // Start the HTTP health server so orchestrators can probe the worker.
+    // Tracked in module-scoped variable so the shutdown handler can close it.
+    healthServer = startWorkerHealthServer(controlDb);
 
     const concurrencyLimiter = new TenantConcurrencyLimiter(
         Math.max(1, Math.ceil(env.worker.concurrency / 3)),
@@ -376,6 +407,16 @@ async function handleWorkflowStepMessage(
         }
     } catch (error) {
         logger.error({ workflowRunId, stepKey, error }, 'Unhandled error processing workflow step');
+        Sentry.withScope((scope) => {
+            scope.setTag('subsystem', 'workflow-step');
+            scope.setTag('tenantId', tenantId);
+            scope.setContext('workflow', {
+                workflowRunId,
+                stepKey,
+                attempt,
+            });
+            Sentry.captureException(error);
+        });
         throw error; // re-throw so SQS consumer leaves message in queue for retry
     }
 }
@@ -481,13 +522,49 @@ async function skipOpenStepsForCancelledRun(
 /**
  * Graceful shutdown
  */
-const shutdown = async () => {
-    logger.info('Shutting down workflow worker...');
+const shutdown = async (signal: string) => {
+    logger.info({ signal }, 'Shutting down workflow worker...');
+    try {
+        await stopWorkerHealthServer(healthServer);
+        healthServer = null;
+    } catch (err) {
+        logger.warn({ err }, 'Error stopping health server');
+    }
+    try {
+        await closeQuotaRedis();
+    } catch (err) {
+        logger.warn({ err }, 'Error during quota Redis shutdown');
+    }
+    try {
+        await Sentry.flush(2000);
+    } catch (err) {
+        logger.warn({ err }, 'Error flushing Sentry during shutdown');
+    }
+    try {
+        await shutdownOtel();
+    } catch (err) {
+        logger.warn({ err }, 'Error shutting down OpenTelemetry during shutdown');
+    }
     process.exit(0);
 };
 
-process.on('SIGTERM', shutdown);
-process.on('SIGINT', shutdown);
+process.on('SIGTERM', () => void shutdown('SIGTERM'));
+process.on('SIGINT', () => void shutdown('SIGINT'));
+
+// Never let an unhandled async error silently kill the worker. Log it with
+// full context so Sentry picks it up, then exit so the orchestrator
+// (ECS/k8s/docker) can restart a clean process.
+process.on('unhandledRejection', (reason, promise) => {
+    Sentry.captureException(reason);
+    logger.fatal({ reason, promise }, 'Unhandled promise rejection — exiting');
+    void Sentry.flush(2000).finally(() => process.exit(1));
+});
+
+process.on('uncaughtException', (error) => {
+    Sentry.captureException(error);
+    logger.fatal({ err: error }, 'Uncaught exception — exiting');
+    void Sentry.flush(2000).finally(() => process.exit(1));
+});
 
 // Start worker
 main().catch((error) => {

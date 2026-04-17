@@ -1,0 +1,2 @@
+ALTER TABLE "tenants" ADD COLUMN "ai_agent_max_outbound_calls_per_hour" integer DEFAULT 1000 NOT NULL;--> statement-breakpoint
+ALTER TABLE "tenants" ADD COLUMN "ai_agent_max_concurrent_steps" integer DEFAULT 20 NOT NULL;

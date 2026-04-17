@@ -42,6 +42,8 @@ export const tenants = pgTable('tenants', {
     aiAgentEnabled: boolean('ai_agent_enabled').notNull().default(true),
     aiAgentMaxRunsPerHour: integer('ai_agent_max_runs_per_hour').notNull().default(500),
     aiAgentMaxToolCallsPerHour: integer('ai_agent_max_tool_calls_per_hour').notNull().default(5000),
+    aiAgentMaxOutboundCallsPerHour: integer('ai_agent_max_outbound_calls_per_hour').notNull().default(1000),
+    aiAgentMaxConcurrentSteps: integer('ai_agent_max_concurrent_steps').notNull().default(20),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
 });

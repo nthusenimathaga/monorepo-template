@@ -20,6 +20,8 @@ export async function loadTenantAIAgentPolicy(
             enabled: controlSchema.tenants.aiAgentEnabled,
             maxRunsPerHour: controlSchema.tenants.aiAgentMaxRunsPerHour,
             maxToolCallsPerHour: controlSchema.tenants.aiAgentMaxToolCallsPerHour,
+            maxOutboundCallsPerHour: controlSchema.tenants.aiAgentMaxOutboundCallsPerHour,
+            maxConcurrentSteps: controlSchema.tenants.aiAgentMaxConcurrentSteps,
         })
         .from(controlSchema.tenants)
         .where(eq(controlSchema.tenants.id, tenantId))
@@ -33,5 +35,7 @@ export async function loadTenantAIAgentPolicy(
         enabled: tenant.enabled,
         maxRunsPerHour: Math.max(0, Number(tenant.maxRunsPerHour ?? DEFAULT_TENANT_AI_AGENT_POLICY.maxRunsPerHour)),
         maxToolCallsPerHour: Math.max(0, Number(tenant.maxToolCallsPerHour ?? DEFAULT_TENANT_AI_AGENT_POLICY.maxToolCallsPerHour)),
+        maxOutboundCallsPerHour: Math.max(0, Number(tenant.maxOutboundCallsPerHour ?? DEFAULT_TENANT_AI_AGENT_POLICY.maxOutboundCallsPerHour)),
+        maxConcurrentSteps: Math.max(0, Number(tenant.maxConcurrentSteps ?? DEFAULT_TENANT_AI_AGENT_POLICY.maxConcurrentSteps)),
     };
 }
