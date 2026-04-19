@@ -40,11 +40,11 @@ export function SecretsList() {
         }
     };
 
-    const handleDelete = async (secretId: string) => {
+    const handleDelete = async (secretKey: string) => {
         setDeleteError(null);
-        setDeletingId(secretId);
+        setDeletingId(secretKey);
         try {
-            await apiClient.deleteSecret(secretId);
+            await apiClient.deleteSecret(secretKey);
             await refetch();
         } catch {
             setDeleteError('Unable to delete this secret. Please try again.');
@@ -215,9 +215,9 @@ export function SecretsList() {
                                             <Button
                                                 variant="outline"
                                                 size="sm"
-                                                isLoading={deletingId === secret.id}
+                                                isLoading={deletingId === secret.key}
                                                 isDisabled={deletingId !== null}
-                                                onPress={() => void handleDelete(secret.id)}
+                                                onPress={() => void handleDelete(secret.key)}
                                             >
                                                 Delete
                                             </Button>

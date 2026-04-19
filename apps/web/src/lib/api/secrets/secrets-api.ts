@@ -14,14 +14,14 @@ export class SecretsApi {
     constructor(private readonly http: JsonRequester) { }
 
     listSecrets(): Promise<{ secrets: TenantSecret[] }> {
-        return this.http.requestJson('/secrets');
+        return this.http.requestJson('/api/secrets');
     }
 
     upsertSecret(body: UpsertSecretInput): Promise<{ secret: TenantSecret }> {
-        return this.http.requestJson('/secrets', { method: 'POST', body });
+        return this.http.requestJson('/api/secrets', { method: 'POST', body });
     }
 
-    deleteSecret(secretId: string): Promise<MessageResponse> {
-        return this.http.requestJson(`/secrets/${secretId}`, { method: 'DELETE' });
+    deleteSecret(secretKey: string): Promise<MessageResponse> {
+        return this.http.requestJson(`/api/secrets/${secretKey}`, { method: 'DELETE' });
     }
 }

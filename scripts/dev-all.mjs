@@ -7,6 +7,9 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const rootDir = path.resolve(__dirname, '..');
 const pidDir = path.join(rootDir, '.dev-all');
 const dryRun = process.argv.includes('--dry-run');
+const isIntegratedEditorTerminal =
+    process.env['TERM_PROGRAM'] === 'vscode' ||
+    Boolean(process.env['VSCODE_PID']);
 
 const services = [
     { name: 'api', command: 'pnpm dev:api' },
@@ -50,6 +53,14 @@ if (dryRun) {
         console.log(`${service.name}: ${buildTerminalCommand(service)}`);
     }
     process.exit(0);
+}
+
+if (isIntegratedEditorTerminal) {
+    console.log('Detected VS Code/Cursor integrated terminal.');
+    console.log('Shell scripts cannot reliably fan out into multiple integrated terminals.');
+    console.log('Use the VS Code task "dev:all" for one integrated terminal per service.');
+    console.log('Falling back to single-terminal mode for this pnpm command.');
+    run('pnpm', ['dev:all:single']);
 }
 
 if (process.platform === 'darwin') {
