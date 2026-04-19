@@ -1,4 +1,5 @@
 import { Navigate, createFileRoute } from '@tanstack/react-router';
+import { DashboardLayout } from '#/components/dashboard/dashboard-layout';
 import { useAuth } from '#/features/auth';
 import { RunDetail } from '#/features/workflows/ui/run-detail';
 
@@ -21,8 +22,8 @@ function RunDetailPage() {
     }
 
     return (
-        <main className="page-wrap min-h-screen bg-background px-4 py-8 sm:px-8">
+        <DashboardLayout>
             <RunDetail workflowId={workflowId} runId={runId} />
-        </main>
+        </DashboardLayout>
     );
 }

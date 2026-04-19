@@ -2,7 +2,9 @@ import { useState } from 'react';
 import { Button, Card } from '@heroui/react';
 import { useNavigate } from '@tanstack/react-router';
 import { apiClient } from '#/lib/api/core/client';
+import { getApiErrorMessage } from '#/lib/api/core/errors';
 import { ThemedAlert } from '#/features/auth/ui/themed-alert';
+import { validateDag } from '../lib/dag-validator';
 
 const PLACEHOLDER = JSON.stringify(
     {
@@ -10,6 +12,7 @@ const PLACEHOLDER = JSON.stringify(
             {
                 id: 'step_1',
                 type: 'ai_agent',
+                name: 'Greet the user',
                 config: { model: 'gpt-4o', prompt: 'Hello!' },
             },
         ],
@@ -39,12 +42,18 @@ export function VersionBuilder({ workflowId }: { workflowId: string }) {
             return;
         }
 
+        const validation = validateDag(dag);
+        if (!validation.ok) {
+            setParseError(validation.error);
+            return;
+        }
+
         setSubmitting(true);
         try {
             await apiClient.createVersion(workflowId, dag);
             void navigate({ to: '/workflows/$workflowId', params: { workflowId } });
-        } catch {
-            setSubmitError('Unable to save the new version. Please try again.');
+        } catch (error) {
+            setSubmitError(getApiErrorMessage(error, 'Unable to save the new version. Please try again.'));
         } finally {
             setSubmitting(false);
         }

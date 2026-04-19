@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { Button, Card } from '@heroui/react';
 import { useNavigate } from '@tanstack/react-router';
 import { apiClient } from '#/lib/api/core/client';
+import { getApiErrorMessage } from '#/lib/api/core/errors';
 import type { WorkflowVersion } from '#/lib/api/types/contracts';
 import { ThemedAlert } from '#/features/auth/ui/themed-alert';
 import { useWorkflow } from '../model/use-workflow';
@@ -19,6 +20,7 @@ export function WorkflowDetail({ workflowId }: { workflowId: string }) {
     const [triggeredRunId, setTriggeredRunId] = useState<string | null>(null);
     const [triggering, setTriggering] = useState(false);
     const [publishing, setPublishing] = useState(false);
+    const [publishingVersionId, setPublishingVersionId] = useState<string | null>(null);
 
     const latestDraft = useMemo<WorkflowVersion | null>(() => {
         const drafts = versions.filter((version) => version.status === 'draft');
@@ -41,9 +43,13 @@ export function WorkflowDetail({ workflowId }: { workflowId: string }) {
 
         try {
             const result = await apiClient.triggerWorkflow(workflowId, {});
+            if (!result.runId) {
+                setActionError('Workflow trigger response was missing a run id.');
+                return;
+            }
             setTriggeredRunId(result.runId);
-        } catch {
-            setActionError('Unable to trigger this workflow right now.');
+        } catch (error) {
+            setActionError(getApiErrorMessage(error, 'Unable to trigger this workflow right now.'));
         } finally {
             setTriggering(false);
         }
@@ -61,10 +67,23 @@ export function WorkflowDetail({ workflowId }: { workflowId: string }) {
         try {
             await apiClient.publishVersion(latestDraft.id);
             await refetch();
-        } catch {
-            setActionError('Unable to publish the latest draft right now.');
+        } catch (error) {
+            setActionError(getApiErrorMessage(error, 'Unable to publish the latest draft right now.'));
         } finally {
             setPublishing(false);
+        }
+    };
+
+    const publishVersion = async (versionId: string) => {
+        setActionError(null);
+        setPublishingVersionId(versionId);
+        try {
+            await apiClient.publishVersion(versionId);
+            await refetch();
+        } catch (error) {
+            setActionError(getApiErrorMessage(error, 'Unable to publish version right now.'));
+        } finally {
+            setPublishingVersionId(null);
         }
     };
 
@@ -102,8 +121,30 @@ export function WorkflowDetail({ workflowId }: { workflowId: string }) {
                     </Card.Description>
                 </Card.Header>
                 <Card.Content className="mt-5 flex flex-wrap gap-3 p-0">
+                    <Button
+                        variant="primary"
+                        onPress={() =>
+                            void navigate({
+                                to: '/workflows/$workflowId/versions/new',
+                                params: { workflowId },
+                            })
+                        }
+                    >
+                        Create version
+                    </Button>
                     <Button variant="primary" onPress={() => void triggerLatest()} isDisabled={triggering}>
                         {triggering ? 'Triggering...' : 'Trigger workflow'}
+                    </Button>
+                    <Button
+                        variant="outline"
+                        onPress={() =>
+                            void navigate({
+                                to: '/workflows/$workflowId/runs',
+                                params: { workflowId },
+                            })
+                        }
+                    >
+                        View runs
                     </Button>
                     <Button variant="outline" onPress={() => void publishLatestDraft()} isDisabled={!latestDraft || publishing}>
                         {publishing ? 'Publishing...' : 'Publish latest draft'}
@@ -115,7 +156,20 @@ export function WorkflowDetail({ workflowId }: { workflowId: string }) {
             </Card>
 
             {triggeredRunId ? (
-                <ThemedAlert status="success" title="Workflow triggered" description={`Run ID: ${triggeredRunId}`} />
+                <div className="flex flex-wrap items-center gap-3">
+                    <ThemedAlert status="success" title="Workflow triggered" description={`Run ID: ${triggeredRunId}`} />
+                    <Button
+                        variant="outline"
+                        onPress={() =>
+                            void navigate({
+                                to: '/workflows/$workflowId/runs/$runId',
+                                params: { workflowId, runId: triggeredRunId },
+                            })
+                        }
+                    >
+                        Open run
+                    </Button>
+                </div>
             ) : null}
             {actionError ? <ThemedAlert status="danger" title="Action failed" description={actionError} /> : null}
 
@@ -144,10 +198,13 @@ export function WorkflowDetail({ workflowId }: { workflowId: string }) {
                                             {version.status === 'draft' ? (
                                                 <Button
                                                     variant="outline"
-                                                    isDisabled={publishing}
-                                                    onPress={() => void apiClient.publishVersion(version.id).then(refetch).catch(() => setActionError('Unable to publish version right now.'))}
+                                                    isLoading={publishingVersionId === version.id}
+                                                    isDisabled={
+                                                        publishing || publishingVersionId !== null
+                                                    }
+                                                    onPress={() => void publishVersion(version.id)}
                                                 >
-                                                    Publish
+                                                    {publishingVersionId === version.id ? 'Publishing...' : 'Publish'}
                                                 </Button>
                                             ) : null}
                                         </div>

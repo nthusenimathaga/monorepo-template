@@ -35,7 +35,7 @@ function LoginPage() {
             </div>
 
             <div className="grid min-h-[calc(100vh-5rem)] place-items-center py-8">
-                <AuthCard title="Client Portal" subtitle="Sign in to access your dashboard">
+                <AuthCard title="BMS Core" subtitle="Sign in to access your dashboard">
                     <LoginForm
                         onSwitch={() => window.location.assign('https://bmsventurelabs.com/contact')}
                         onForgotPassword={() => navigate({ to: '/auth/forgot-password' })}

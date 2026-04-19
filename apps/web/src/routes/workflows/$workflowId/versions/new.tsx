@@ -1,4 +1,5 @@
 import { Navigate, createFileRoute } from '@tanstack/react-router';
+import { DashboardLayout } from '#/components/dashboard/dashboard-layout';
 import { useAuth } from '#/features/auth';
 import { VersionBuilder } from '#/features/workflows/ui/version-builder';
 
@@ -21,8 +22,8 @@ function NewVersionPage() {
     }
 
     return (
-        <main className="page-wrap min-h-screen bg-background px-4 py-8 sm:px-8">
+        <DashboardLayout>
             <VersionBuilder workflowId={workflowId} />
-        </main>
+        </DashboardLayout>
     );
 }

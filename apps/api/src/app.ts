@@ -92,10 +92,13 @@ export function createApp(): express.Express {
   // Tenant management routes (auth required; individual routes add tenantMiddleware where needed)
   app.use('/tenants', apiLimiter, authMiddleware, tenantsRouter);
 
-  // Tenant-scoped API routes (requires active tenant)
+  // Tenant-scoped API routes (requires active tenant).
+  // Middleware is applied once at `/api` so each request passes through the
+  // rate limiter, auth, and tenant lookup a single time. Specific routers
+  // mounted below inherit it via Express's chain.
   app.use('/api', apiLimiter, authMiddleware, tenantMiddleware);
-  app.use('/api/workflows', apiLimiter, authMiddleware, tenantMiddleware, workflowsRouter);
-  app.use('/api/secrets', apiLimiter, authMiddleware, tenantMiddleware, secretsRouter);
+  app.use('/api/workflows', workflowsRouter);
+  app.use('/api/secrets', secretsRouter);
 
   // 404 handler
   app.use((req: Request, res: Response) => {

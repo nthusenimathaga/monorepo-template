@@ -13,7 +13,7 @@ function statusTone(status: string) {
 
 export function WorkflowList() {
     const navigate = useNavigate();
-    const { workflows, loading, error, refetch } = useWorkflows();
+    const { workflows, loading, loadingMore, error, hasMore, refetch, loadMore } = useWorkflows();
 
     const [name, setName] = useState('');
     const [description, setDescription] = useState('');
@@ -155,6 +155,17 @@ export function WorkflowList() {
                             ))}
                         </ul>
                     )}
+                    {hasMore && !loading ? (
+                        <div className="flex justify-center pt-2">
+                            <Button
+                                variant="outline"
+                                onPress={() => void loadMore()}
+                                isDisabled={loadingMore}
+                            >
+                                {loadingMore ? 'Loading...' : 'Load more'}
+                            </Button>
+                        </div>
+                    ) : null}
                 </Card.Content>
             </Card>
         </div>

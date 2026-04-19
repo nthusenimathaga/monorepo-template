@@ -4,6 +4,7 @@ import { useNavigate } from '@tanstack/react-router';
 import type { RunStatus, WorkflowRunStep, WorkflowRunLog } from '#/lib/api/types/contracts';
 import { ThemedAlert } from '#/features/auth/ui/themed-alert';
 import { useWorkflowRun } from '../model/use-workflow-run';
+import { formatJsonForDisplay } from '../lib/redact';
 
 function runStatusTone(status: RunStatus) {
     switch (status) {
@@ -22,9 +23,10 @@ function runStatusTone(status: RunStatus) {
 }
 
 function JsonBlock({ value }: { value: unknown }) {
+    const formatted = formatJsonForDisplay(value);
     return (
         <pre className="overflow-x-auto rounded-md bg-muted/10 px-3 py-2.5 font-mono text-xs text-black">
-            {JSON.stringify(value, null, 2)}
+            {formatted ?? 'null'}
         </pre>
     );
 }
@@ -37,6 +39,7 @@ function StepRow({ step }: { step: WorkflowRunStep }) {
             <button
                 type="button"
                 onClick={() => setOpen((v) => !v)}
+                aria-expanded={open}
                 className="flex w-full items-center justify-between gap-4 px-4 py-3 text-left hover:bg-muted/5"
             >
                 <div className="flex items-center gap-3">

@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, Text, View } from 'react-native';
 import { Button } from 'heroui-native';
 import { apiClient } from '../../lib/api/core/client';
@@ -38,13 +39,19 @@ type Props = {
 
 export function RunList({ workflowId, onSelectRun, onBack }: Props) {
     const { runs, loading, error, refetch } = useWorkflowRuns(workflowId);
+    const [cancelError, setCancelError] = useState<string | null>(null);
+    const [cancellingId, setCancellingId] = useState<string | null>(null);
 
     const handleCancel = async (runId: string) => {
+        setCancelError(null);
+        setCancellingId(runId);
         try {
             await apiClient.cancelRun(runId);
             await refetch();
         } catch {
-            // swallow — user can retry via refresh
+            setCancelError('Unable to cancel this run. Please try again.');
+        } finally {
+            setCancellingId(null);
         }
     };
 
@@ -68,6 +75,12 @@ export function RunList({ workflowId, onSelectRun, onBack }: Props) {
             {error && (
                 <View className="mx-5 mt-4 rounded-lg border border-danger/25 bg-danger/10 px-4 py-3">
                     <Text className="text-xs text-danger">{error}</Text>
+                </View>
+            )}
+
+            {cancelError && (
+                <View className="mx-5 mt-4 rounded-lg border border-danger/25 bg-danger/10 px-4 py-3">
+                    <Text className="text-xs text-danger">{cancelError}</Text>
                 </View>
             )}
 
@@ -108,9 +121,10 @@ export function RunList({ workflowId, onSelectRun, onBack }: Props) {
                                 <Button
                                     variant="outline"
                                     size="sm"
+                                    isDisabled={cancellingId !== null}
                                     onPress={(e) => { e.stopPropagation?.(); void handleCancel(item.id); }}
                                 >
-                                    Cancel
+                                    {cancellingId === item.id ? 'Cancelling...' : 'Cancel'}
                                 </Button>
                             </View>
                         )}

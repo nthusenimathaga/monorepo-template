@@ -13,8 +13,8 @@ config.transformerPath = expoRequire.resolve(
   "@expo/metro-config/build/transform-worker/supervising-transform-worker"
 );
 
-// Fall back to Node crawler because Watchman FSEvents startup is failing on this machine.
-config.resolver.useWatchman = false;
+// Prefer Watchman when available to avoid Node watcher EMFILE issues on large workspaces.
+config.resolver.useWatchman = true;
 
 // In a monorepo, watching every app can exceed macOS file descriptor limits.
 // Keep watches focused on this app plus shared packages.

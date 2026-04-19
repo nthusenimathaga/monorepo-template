@@ -40,7 +40,7 @@ function shortId(id: string) {
 
 export function RunList({ workflowId }: { workflowId: string }) {
     const navigate = useNavigate();
-    const { runs, loading, error, refetch } = useWorkflowRuns(workflowId);
+    const { runs, loading, loadingMore, error, hasMore, refetch, loadMore } = useWorkflowRuns(workflowId);
     const [cancelError, setCancelError] = useState<string | null>(null);
     const [cancellingId, setCancellingId] = useState<string | null>(null);
 
@@ -158,6 +158,17 @@ export function RunList({ workflowId }: { workflowId: string }) {
                             </tbody>
                         </table>
                     </div>
+                    {hasMore && (
+                        <div className="flex justify-center p-4">
+                            <Button
+                                variant="outline"
+                                onPress={() => void loadMore()}
+                                isDisabled={loadingMore}
+                            >
+                                {loadingMore ? 'Loading...' : 'Load more'}
+                            </Button>
+                        </div>
+                    )}
                 </Card>
             )}
         </div>
