@@ -50,12 +50,25 @@ export interface AgentProviderGenerateInput {
     conversationHistory?: AgentMessage[];
 }
 
+export interface AgentProviderTokenUsage {
+    promptTokens: number;
+    completionTokens: number;
+    totalTokens: number;
+}
+
 export interface AgentProviderGenerateOutput {
     provider: string;
     model: string;
     finalText: string;
     toolCalls: AgentToolCall[];
     stopReason: string;
+    /**
+     * Token usage reported by the provider for this call. Fields default to 0
+     * when the provider does not return usage (e.g. error paths, mock providers).
+     * Used for billing and abuse-detection — the ai_agent step executor sums
+     * these across all iterations of the loop.
+     */
+    usage: AgentProviderTokenUsage;
     raw: unknown;
 }
 

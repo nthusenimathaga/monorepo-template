@@ -61,6 +61,23 @@ export const env = {
         healthPort: parseInt(process.env['WORKER_HEALTH_PORT'] || '9090', 10),
     },
 
+    // AI agent rollout controls (Phase 7)
+    // - killSwitch: when "1", all ai_agent steps are rejected globally, regardless of tenant policy.
+    //   Intended for emergency rollback without redeploying. Read live from process.env via
+    //   `isAIAgentKillSwitchActive()` so ops can flip the env in a running process (e.g. via
+    //   ECS task override or container restart with new env) and the next step respects it.
+    // - rolloutPercent: integer 0-100. Tenants whose id hashes into [0, rolloutPercent) are
+    //   allowed to run ai_agent steps. 100 = fully rolled out (default).
+    //   This complements the per-tenant aiAgentEnabled flag (which remains authoritative for
+    //   opt-outs / explicit allowlist). Use rolloutPercent for gradual canary ramp-ups.
+    aiAgent: {
+        rolloutPercent: (() => {
+            const raw = parseInt(process.env['AI_AGENT_ROLLOUT_PERCENT'] || '100', 10);
+            if (!Number.isFinite(raw)) return 100;
+            return Math.min(100, Math.max(0, raw));
+        })(),
+    },
+
     observability: {
         sentryDsn: process.env['SENTRY_DSN'] || '',
         sentryEnvironment: process.env['SENTRY_ENVIRONMENT'] || process.env['NODE_ENV'] || 'development',

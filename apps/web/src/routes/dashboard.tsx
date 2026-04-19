@@ -33,6 +33,14 @@ function DashboardPage() {
                             Active tenant: {tenantContext.name} ({tenantContext.role})
                         </p>
                     ) : null}
+                    <div className="grid grid-cols-2 gap-3">
+                        <Button variant="outline" className="w-full" onPress={() => void navigate({ to: '/workflows' })}>
+                            Workflows
+                        </Button>
+                        <Button variant="outline" className="w-full" onPress={() => void navigate({ to: '/secrets' })}>
+                            Secrets
+                        </Button>
+                    </div>
                     <Button variant="outline" className="w-full" onPress={() => void navigate({ to: '/' })}>
                         Back to home
                     </Button>

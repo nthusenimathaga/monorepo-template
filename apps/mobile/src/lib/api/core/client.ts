@@ -1,5 +1,7 @@
 import { ApiError, resolveErrorMessage } from './errors';
 import { AuthApi } from '../auth/auth-api';
+import { WorkflowsApi } from '../workflows/workflows-api';
+import { SecretsApi } from '../secrets/secrets-api';
 import { HttpClient, safeJson } from './http';
 import type { TokenStore } from '../session/token-store';
 import { mobileTokenStore } from '../session/token-store';
@@ -11,13 +13,22 @@ import type {
     MessageResponse,
     RegisterInput,
     ResetPasswordInput,
+    TenantSecret,
     TenantContext,
+    UpsertSecretInput,
+    Workflow,
+    WorkflowRun,
+    WorkflowRunLog,
+    WorkflowRunStep,
+    WorkflowVersion,
 } from '../types/contracts';
 import { env } from '../../../config/env';
 
 export class ApiClient {
     private readonly http: HttpClient;
     private readonly authApi: AuthApi;
+    private readonly workflowsApi: WorkflowsApi;
+    private readonly secretsApi: SecretsApi;
     private readonly tokenStore: TokenStore;
 
     private accessToken: string | null = null;
@@ -27,6 +38,11 @@ export class ApiClient {
     constructor(baseUrl: string, tokenStore: TokenStore) {
         this.http = new HttpClient(baseUrl);
         this.authApi = new AuthApi(this.http);
+        const authorizedHttp = {
+            requestJson: <T>(path: string, options?: ApiRequestOptions) => this.request<T>(path, options),
+        };
+        this.workflowsApi = new WorkflowsApi(authorizedHttp);
+        this.secretsApi = new SecretsApi(authorizedHttp);
         this.tokenStore = tokenStore;
     }
 
@@ -106,6 +122,74 @@ export class ApiClient {
 
     async resetPassword(input: ResetPasswordInput): Promise<MessageResponse> {
         return this.authApi.resetPassword(input);
+    }
+
+    // Workflows
+    async listWorkflows(opts?: { limit?: number; offset?: number }): Promise<{ workflows: Workflow[] }> {
+        return this.workflowsApi.listWorkflows(opts);
+    }
+
+    async getWorkflow(workflowId: string): Promise<{ workflow: Workflow; versions: WorkflowVersion[] }> {
+        return this.workflowsApi.getWorkflow(workflowId);
+    }
+
+    async createWorkflow(body: { name: string; description?: string }): Promise<{ workflow: Workflow }> {
+        return this.workflowsApi.createWorkflow(body);
+    }
+
+    async updateWorkflow(
+        workflowId: string,
+        body: { name?: string; description?: string; status?: string },
+    ): Promise<{ workflow: Workflow }> {
+        return this.workflowsApi.updateWorkflow(workflowId, body);
+    }
+
+    async deleteWorkflow(workflowId: string): Promise<{ workflow: Workflow }> {
+        return this.workflowsApi.deleteWorkflow(workflowId);
+    }
+
+    // Versions
+    async createVersion(workflowId: string, dag: unknown): Promise<{ version: WorkflowVersion }> {
+        return this.workflowsApi.createVersion(workflowId, dag);
+    }
+
+    async publishVersion(versionId: string): Promise<{ version: WorkflowVersion }> {
+        return this.workflowsApi.publishVersion(versionId);
+    }
+
+    // Trigger
+    async triggerWorkflow(workflowId: string, body: { payload?: unknown; versionId?: string }): Promise<{ runId: string }> {
+        return this.workflowsApi.triggerWorkflow(workflowId, body);
+    }
+
+    // Runs
+    async listRuns(workflowId: string, opts?: { limit?: number; offset?: number }): Promise<{ runs: WorkflowRun[] }> {
+        return this.workflowsApi.listRuns(workflowId, opts);
+    }
+
+    async getRun(runId: string): Promise<{ run: WorkflowRun; steps: WorkflowRunStep[] }> {
+        return this.workflowsApi.getRun(runId);
+    }
+
+    async getRunLogs(runId: string): Promise<{ logs: WorkflowRunLog[] }> {
+        return this.workflowsApi.getRunLogs(runId);
+    }
+
+    async cancelRun(runId: string): Promise<{ run: WorkflowRun }> {
+        return this.workflowsApi.cancelRun(runId);
+    }
+
+    // Secrets
+    async listSecrets(): Promise<{ secrets: TenantSecret[] }> {
+        return this.secretsApi.listSecrets();
+    }
+
+    async upsertSecret(body: UpsertSecretInput): Promise<{ secret: TenantSecret }> {
+        return this.secretsApi.upsertSecret(body);
+    }
+
+    async deleteSecret(secretId: string): Promise<MessageResponse> {
+        return this.secretsApi.deleteSecret(secretId);
     }
 
     async request<T>(path: string, options?: ApiRequestOptions): Promise<T> {

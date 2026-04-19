@@ -1,11 +1,13 @@
 import { and, eq } from 'drizzle-orm';
-import skeletonHtml from '../../emails/skeleton.html';
+import { readFileSync } from 'node:fs';
 import { env } from '../../config/env.js';
 import { controlDb } from '../../db/control/client.js';
 import { emailTemplates as controlEmailTemplates, tenantProjects } from '../../db/control/schema.js';
 import { getTenantDb } from '../../db/tenant/client.js';
 import { emailTemplates as tenantEmailTemplates } from '../../db/tenant/schema.js';
 import { decrypt } from '../../utils/encryption.js';
+
+const skeletonHtml = readFileSync(new URL('../../emails/skeleton.html', import.meta.url), 'utf8');
 
 export interface EmailTemplateRenderInput {
     templateKey: string;

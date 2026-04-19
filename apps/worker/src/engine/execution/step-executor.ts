@@ -13,8 +13,52 @@ import { AgentProviderError, createAgentProvider, type AgentMessage, type AgentT
 import { executeToolCall, type ToolExecutionResult } from '../tools/tool-executor.js';
 import type { ToolExecutionRuntime } from '../tools/tool-registry.js';
 import { incrementAgentRun, incrementAgentToolCall, incrementAgentOutboundCall, tryAcquireConcurrentAgentSlot, releaseConcurrentAgentSlot } from './agent-quota.js';
+import { isAIAgentKillSwitchActive, isTenantInRollout } from './rollout.js';
 
 const tracer = trace.getTracer('neon-monorepo-worker.ai-agent');
+
+/**
+ * Canonical tenant secret key for per-tenant AI provider credentials.
+ * A tenant can register its own OpenAI API key via the tenant secrets API;
+ * when present, the worker uses it for ai_agent steps. Falls back to the
+ * platform-wide OPENAI_API_KEY env only when no tenant secret is registered.
+ * This keeps key material scoped per-tenant and avoids one tenant's traffic
+ * burning through another tenant's quota or credit.
+ */
+const PROVIDER_SECRET_KEYS: Record<'openai', string> = {
+    openai: 'openai_api_key',
+};
+
+async function resolveProviderApiKey(
+    provider: 'openai',
+    runtime: ToolExecutionRuntime,
+): Promise<string | undefined> {
+    const secretKey = PROVIDER_SECRET_KEYS[provider];
+    try {
+        const tenantKey = await runtime.resolveSecret(secretKey);
+        if (tenantKey && tenantKey.length > 0) {
+            logger.debug(
+                { tenantId: runtime.tenantId, provider, source: 'tenant_secret' },
+                'ai_agent provider key resolved from tenant secret',
+            );
+            return tenantKey;
+        }
+    } catch (err) {
+        logger.warn(
+            { tenantId: runtime.tenantId, provider, err: err instanceof Error ? err.message : String(err) },
+            'ai_agent tenant provider-key lookup failed, falling back to platform key',
+        );
+    }
+
+    const platformKey = process.env['OPENAI_API_KEY'];
+    if (platformKey) {
+        logger.debug(
+            { tenantId: runtime.tenantId, provider, source: 'platform_env' },
+            'ai_agent provider key resolved from platform env',
+        );
+    }
+    return platformKey;
+}
 
 type ConditionOperator = 'eq' | 'neq' | 'gt' | 'gte' | 'lt' | 'lte' | 'contains' | 'exists';
 
@@ -195,6 +239,37 @@ async function executeAIAgentStep(
     context: Record<string, unknown>,
     runtime: ToolExecutionRuntime,
 ): Promise<StepExecutionResult> {
+    // Phase 7 rollout controls — evaluate before the tenant policy so a global
+    // incident response (kill switch) or a canary ramp (rolloutPercent) always
+    // wins over per-tenant enablement.
+    if (isAIAgentKillSwitchActive()) {
+        logger.warn(
+            { alert: 'AI_AGENT_KILL_SWITCH', tenantId: runtime.tenantId, stepId: step.id },
+            'ai_agent step rejected by global kill switch',
+        );
+        return {
+            success: false,
+            error: {
+                code: 'AI_AGENT_KILL_SWITCH',
+                message: 'AI agent execution is globally disabled by kill switch',
+            },
+        };
+    }
+
+    if (!isTenantInRollout(runtime.tenantId)) {
+        logger.info(
+            { tenantId: runtime.tenantId, stepId: step.id },
+            'ai_agent step skipped — tenant outside current rollout percentage',
+        );
+        return {
+            success: false,
+            error: {
+                code: 'AI_AGENT_NOT_IN_ROLLOUT',
+                message: 'AI agent is not enabled for this tenant in the current rollout',
+            },
+        };
+    }
+
     if (!runtime.aiAgentPolicy.enabled) {
         return {
             success: false,
@@ -278,7 +353,7 @@ async function runAIAgentStepBody(
 
     const provider = createAgentProvider({
         provider: config.provider,
-        apiKey: process.env['OPENAI_API_KEY'],
+        apiKey: await resolveProviderApiKey(config.provider, runtime),
         allowedOutboundDomains: config.allowedOutboundDomains,
     });
 
@@ -330,6 +405,10 @@ async function runAIAgentStepBody(
     let iteration = 0;
     let finalText = '';
     let finalStopReason = 'unknown';
+    // Aggregated token usage across every provider call in this agent loop.
+    // Captured here (not per-iteration) so billing / abuse detection sees the
+    // total cost of a single ai_agent step, even when the loop runs many turns.
+    const usageTotal = { promptTokens: 0, completionTokens: 0, totalTokens: 0 };
     const loopStart = Date.now();
     const loopDeadline = loopStart + config.stepTimeoutMs;
 
@@ -394,6 +473,9 @@ async function runAIAgentStepBody(
                         });
                         span.setAttribute('ai.stop_reason', response.stopReason);
                         span.setAttribute('ai.tool_call_count', response.toolCalls.length);
+                        span.setAttribute('ai.usage.prompt_tokens', response.usage.promptTokens);
+                        span.setAttribute('ai.usage.completion_tokens', response.usage.completionTokens);
+                        span.setAttribute('ai.usage.total_tokens', response.usage.totalTokens);
                         return response;
                     } catch (err) {
                         span.recordException(err as Error);
@@ -437,6 +519,11 @@ async function runAIAgentStepBody(
         finalText = providerResponse.finalText;
         finalStopReason = providerResponse.stopReason;
 
+        // Aggregate token usage — see `usageTotal` declaration above for rationale.
+        usageTotal.promptTokens += providerResponse.usage.promptTokens;
+        usageTotal.completionTokens += providerResponse.usage.completionTokens;
+        usageTotal.totalTokens += providerResponse.usage.totalTokens;
+
         const iterationLatencyMs = Date.now() - iterationStart;
         const iterationToolCalls = config.featureFlags.enableToolCalls
             ? providerResponse.toolCalls.slice(0, config.maxToolCallsPerStep)
@@ -447,6 +534,7 @@ async function runAIAgentStepBody(
             stopReason: providerResponse.stopReason,
             toolCallCount: iterationToolCalls.length,
             latencyMs: iterationLatencyMs,
+            usage: providerResponse.usage,
         }, 'ai_agent iteration provider response');
 
         iterationTrail.push({
@@ -593,6 +681,24 @@ async function runAIAgentStepBody(
         durationMs: totalDurationMs,
     }, 'ai_agent loop end');
 
+    // Billing / cost-control event. Emitted at info level with a dedicated alert
+    // tag so downstream log pipelines (Loki, CloudWatch Insights) can aggregate
+    // per-tenant spend without parsing every iteration line. Fields are flat
+    // and stable on purpose — keep them that way when adding new providers.
+    agentLogger.info({
+        alert: 'AGENT_USAGE',
+        tenantId: runtime.tenantId,
+        workflowRunId: runtime.workflowRunId,
+        stepKey: runtime.stepKey,
+        provider: config.provider,
+        model: config.model,
+        iterations: iteration,
+        promptTokens: usageTotal.promptTokens,
+        completionTokens: usageTotal.completionTokens,
+        totalTokens: usageTotal.totalTokens,
+        durationMs: totalDurationMs,
+    }, 'ai_agent token usage');
+
     const responseSize = byteSize(finalText);
     if (responseSize > config.maxResponseBytes) {
         return {
@@ -630,6 +736,9 @@ async function runAIAgentStepBody(
             text: finalText,
             stopReason: finalStopReason,
             iterations: iteration,
+            // Aggregate token usage for this step — consumers can sum across step_runs
+            // for per-run / per-tenant billing without re-parsing logs.
+            usage: { ...usageTotal },
             ...(memorySnapshot ? { __aiMemory: memorySnapshot } : {}),
             ...(config.featureFlags.includeExecutionTrace
                 ? {

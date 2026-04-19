@@ -28,6 +28,11 @@ interface OpenAIChatCompletionResponse {
             }>;
         };
     }>;
+    usage?: {
+        prompt_tokens?: number;
+        completion_tokens?: number;
+        total_tokens?: number;
+    };
     error?: {
         message?: string;
     };
@@ -116,6 +121,11 @@ export class OpenAIProvider implements AgentProvider {
             finalText,
             toolCalls,
             stopReason: String(choice?.finish_reason ?? 'unknown'),
+            usage: {
+                promptTokens: toFiniteInt(response.usage?.prompt_tokens),
+                completionTokens: toFiniteInt(response.usage?.completion_tokens),
+                totalTokens: toFiniteInt(response.usage?.total_tokens),
+            },
             raw: response,
         };
     }
@@ -254,4 +264,9 @@ async function withRetry<T>(options: {
 
 function isRetryableStatus(status: number): boolean {
     return status === 429 || status >= 500;
+}
+
+function toFiniteInt(value: unknown): number {
+    if (typeof value !== 'number' || !Number.isFinite(value) || value < 0) return 0;
+    return Math.floor(value);
 }

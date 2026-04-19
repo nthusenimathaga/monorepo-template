@@ -68,3 +68,83 @@ export interface MeResponse {
 export interface MessageResponse {
     message: string;
 }
+
+// --- Workflow types ---
+
+export type WorkflowStatus = 'draft' | 'active' | 'archived';
+export type WorkflowVersionStatus = 'draft' | 'published';
+export type RunStatus = 'pending' | 'running' | 'completed' | 'failed' | 'cancelled';
+
+export interface Workflow {
+    id: string;
+    name: string;
+    description?: string;
+    status: WorkflowStatus;
+    createdBy?: string;
+    createdAt: string;
+    updatedAt: string;
+}
+
+export interface WorkflowVersion {
+    id: string;
+    workflowId: string;
+    version: number;
+    dag: unknown; // DAG JSON - typed as unknown until you build the DAG editor
+    status: WorkflowVersionStatus;
+    publishedAt?: string;
+    createdAt: string;
+}
+
+export interface WorkflowRun {
+    id: string;
+    workflowId: string;
+    versionId: string;
+    status: RunStatus;
+    triggeredBy?: string;
+    triggerType: string;
+    payload?: unknown;
+    output?: unknown;
+    startedAt?: string;
+    completedAt?: string;
+    createdAt: string;
+}
+
+export interface WorkflowRunStep {
+    id: string;
+    runId: string;
+    stepId: string;
+    stepType: string;
+    status: RunStatus;
+    input?: unknown;
+    output?: unknown;
+    error?: string;
+    startedAt?: string;
+    completedAt?: string;
+    attempt: number;
+}
+
+export interface WorkflowRunLog {
+    id: string;
+    runId: string;
+    stepId?: string;
+    level: string;
+    message: string;
+    meta?: unknown;
+    createdAt: string;
+}
+
+// --- Secrets types ---
+
+export interface TenantSecret {
+    id: string;
+    key: string;
+    description?: string;
+    createdAt: string;
+    updatedAt: string;
+}
+
+export interface UpsertSecretInput {
+    key: string;
+    value: string;
+    description?: string;
+}

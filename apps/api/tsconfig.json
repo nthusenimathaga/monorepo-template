@@ -1,6 +1,7 @@
 {
   "extends": "@neon-monorepo/typescript-config/base.json",
   "compilerOptions": {
+    "ignoreDeprecations": "6.0",
     "lib": ["ES2022"],
     "module": "ES2022",
     "target": "ES2022",
