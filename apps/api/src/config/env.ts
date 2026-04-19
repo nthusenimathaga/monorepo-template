@@ -43,6 +43,7 @@ export const env = {
     jwtAccessSecret: process.env['JWT_ACCESS_SECRET'] || '',
     jwtAccessExpiry: process.env['JWT_ACCESS_EXPIRY'] || '15m',
     jwtRefreshExpiry: process.env['JWT_REFRESH_EXPIRY'] || '30d',
+    registrationSecretCode: process.env['REGISTRATION_SECRET_CODE'] || '',
   },
 
   rateLimit: {

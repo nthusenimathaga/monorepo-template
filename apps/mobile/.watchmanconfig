@@ -1,0 +1,9 @@
+{
+    "prefer_split_fsevents_watcher": true,
+    "ignore_dirs": [
+        ".git",
+        ".expo",
+        "ios/build",
+        "android/build"
+    ]
+}

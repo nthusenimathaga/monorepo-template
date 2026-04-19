@@ -34,6 +34,7 @@ export interface RegisterInput {
     email: string;
     password: string;
     name?: string;
+    registrationCode?: string;
 }
 
 export interface ForgotPasswordInput {

@@ -11,7 +11,7 @@ import {
 import { useAuth } from '../model/use-auth';
 import { ThemedAlert } from './themed-alert';
 
-export function RegisterForm() {
+export function RegisterForm({ registrationCode }: { registrationCode?: string }) {
     const { register } = useAuth();
     const [name, setName] = useState('');
     const [email, setEmail] = useState('');
@@ -21,6 +21,7 @@ export function RegisterForm() {
     const [error, setError] = useState<string | null>(null);
     const [submitting, setSubmitting] = useState(false);
     const [touched, setTouched] = useState({ name: false, email: false, password: false, terms: false });
+    const hasRegistrationCode = Boolean(registrationCode?.trim());
 
     const validationErrors = validateRegisterForm({ name, email, password, agreedToTerms });
     const showNameError = touched.name && validationErrors.name;
@@ -36,10 +37,15 @@ export function RegisterForm() {
             return;
         }
 
+        if (!hasRegistrationCode) {
+            setError('Registration is invitation-only. Open the register link with a valid code.');
+            return;
+        }
+
         setSubmitting(true);
 
         try {
-            await register(normalizeRegisterInput({ name, email, password, agreedToTerms }));
+            await register(normalizeRegisterInput({ name, email, password, agreedToTerms }, registrationCode));
         } catch (err) {
             logApiError('auth.register', err);
             setError(getApiErrorMessage(err, 'Unable to create account right now.'));
@@ -55,6 +61,14 @@ export function RegisterForm() {
 
     return (
         <form className="space-y-5" onSubmit={handleSubmit}>
+            {!hasRegistrationCode ? (
+                <ThemedAlert
+                    status="warning"
+                    title="Invite code required"
+                    description="This registration page only works when opened with a valid invite code in the URL."
+                />
+            ) : null}
+
             <TextField variant="secondary" isInvalid={Boolean(showNameError)}>
                 <Label className="text-sm uppercase tracking-[0.12em] text-muted">Name</Label>
                 <Input
@@ -145,7 +159,12 @@ export function RegisterForm() {
             {error ? <ThemedAlert status="danger" title="Registration failed" description={error} /> : null}
 
             <div className="pt-2">
-                <Button variant="primary" isDisabled={submitting} className="w-full" onPress={() => void submit()}>
+                <Button
+                    variant="primary"
+                    isDisabled={submitting || !hasRegistrationCode}
+                    className="w-full"
+                    onPress={() => void submit()}
+                >
                     {submitting ? 'Creating account...' : 'Create account'}
                 </Button>
             </div>

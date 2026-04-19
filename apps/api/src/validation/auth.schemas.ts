@@ -5,6 +5,7 @@ export const registerSchema = z.object({
     email: z.string().email('Invalid email address'),
     password: z.string().min(8, 'Password must be at least 8 characters'),
     name: z.string().trim().min(1).max(100).optional(),
+    registrationCode: z.string().trim().min(1, 'Registration code is required').optional(),
 });
 
 export const loginSchema = z.object({

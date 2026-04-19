@@ -107,11 +107,36 @@ function createPasswordResetToken(): { token: string; tokenHash: string; expires
   return { token, tokenHash, expiresAt };
 }
 
+function isRegistrationCodeValid(providedCode: string | undefined, expectedCode: string): boolean {
+  if (!providedCode) {
+    return false;
+  }
+
+  const provided = Buffer.from(providedCode.trim(), 'utf8');
+  const expected = Buffer.from(expectedCode.trim(), 'utf8');
+
+  if (provided.length !== expected.length) {
+    return false;
+  }
+
+  return crypto.timingSafeEqual(provided, expected);
+}
+
 // --- POST /auth/register ---
 router.post('/register', async (req, res) => {
   try {
     const body = parseBody(registerSchema, req, res);
     if (!body) return;
+
+    const requiredRegistrationCode = env.auth.registrationSecretCode;
+    if (
+      requiredRegistrationCode &&
+      env.nodeEnv !== 'test' &&
+      !isRegistrationCodeValid(body.registrationCode, requiredRegistrationCode)
+    ) {
+      sendError(req, res, 403, 'A valid registration code is required', 'AUTH_REGISTER_INVITE_REQUIRED');
+      return;
+    }
 
     const { email, password, name } = body;
     const normalizedEmail = email.toLowerCase().trim();

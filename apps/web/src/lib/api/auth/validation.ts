@@ -84,13 +84,15 @@ export function normalizeLoginInput(values: LoginFormValues): LoginInput {
     };
 }
 
-export function normalizeRegisterInput(values: RegisterFormValues): RegisterInput {
+export function normalizeRegisterInput(values: RegisterFormValues, registrationCode?: string): RegisterInput {
     const name = values.name.trim();
+    const normalizedCode = registrationCode?.trim();
 
     return {
         email: values.email.trim(),
         password: values.password,
         name: name || undefined,
+        registrationCode: normalizedCode || undefined,
     };
 }
 
