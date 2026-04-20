@@ -17,6 +17,7 @@ import { secretsRouter } from './routes/secrets.js';
 import { collectionsRouter } from './routes/collections.js';
 import { workflowTriggersRouter } from './routes/workflow-triggers.js';
 import { webhooksRouter } from './routes/webhooks.js';
+import { whatsappWebhooksRouter } from './routes/whatsapp-webhooks.js';
 import type { Request, Response, NextFunction } from 'express';
 import crypto from 'node:crypto';
 
@@ -99,6 +100,12 @@ export function createApp(): express.Express {
   // auth/tenant middleware. Authorisation is per-request via path lookup +
   // HMAC signature + idempotency key (see `routes/webhooks.ts`).
   app.use('/webhooks', webhooksRouter);
+
+  // WhatsApp integration endpoints — Phase 7. Gated by feature flags in
+  // env.whatsapp.* (all default false). Mounted before `/api` so webhook
+  // handlers can use their own express.raw() parsers for signature
+  // verification.
+  app.use('/integrations/whatsapp', whatsappWebhooksRouter);
 
   // Tenant-scoped API routes (requires active tenant).
   // Middleware is applied once at `/api` so each request passes through the

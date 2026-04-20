@@ -17,6 +17,7 @@ import {
     ResendEmailAdapter,
     BulkSmsAdapter,
     MessagingAdapterError,
+    WhatsappChannelAdapter,
     interpolateTemplate,
     type MessageChannel,
     type SendMessageRequest,
@@ -24,10 +25,18 @@ import {
     type TemplateVars,
     type TenantEmailCredentials,
     type TenantSmsCredentials,
+    type TenantWhatsappCredentials,
+    type WhatsAppSendDirective,
+    type WhatsAppMediaType,
+    type WhatsAppProvider,
 } from '@neon-monorepo/messaging';
 import type { WorkflowStep, StepExecutionResult } from '../../types/workflow.js';
 import type { ToolExecutionRuntime } from '../tools/tool-registry.js';
 import { logger } from '../../config/logger.js';
+import {
+    buildMessagingKey,
+    type MessagingRateLimiter,
+} from '../../utils/messaging-rate-limit.js';
 
 /** Tenant-secret keys used by `send_message`. */
 export const MESSAGING_SECRET_KEYS = {
@@ -37,6 +46,24 @@ export const MESSAGING_SECRET_KEYS = {
     smsTokenId: 'messaging.sms.token_id',
     smsTokenSecret: 'messaging.sms.token_secret',
     smsFrom: 'messaging.sms.from',
+    // WhatsApp (Phase 7). The `provider` key discriminates between Cloud API
+    // and Infobip; each provider pulls its own set of secrets below.
+    whatsappProvider: 'messaging.whatsapp.provider',
+    // Cloud API
+    whatsappCloudApiWabaId: 'messaging.whatsapp.cloud_api.waba_id',
+    whatsappCloudApiPhoneNumberId: 'messaging.whatsapp.cloud_api.phone_number_id',
+    whatsappCloudApiDisplayPhoneNumber: 'messaging.whatsapp.cloud_api.display_phone_number',
+    whatsappCloudApiBusinessToken: 'messaging.whatsapp.cloud_api.business_token',
+    whatsappCloudApiWebhookVerifyToken: 'messaging.whatsapp.cloud_api.webhook_verify_token',
+    whatsappCloudApiAppSecret: 'messaging.whatsapp.cloud_api.app_secret',
+    whatsappCloudApiGraphApiVersion: 'messaging.whatsapp.cloud_api.graph_api_version',
+    // Infobip
+    whatsappInfobipBaseUrl: 'messaging.whatsapp.infobip.base_url',
+    whatsappInfobipApiKey: 'messaging.whatsapp.infobip.api_key',
+    whatsappInfobipSender: 'messaging.whatsapp.infobip.sender',
+    whatsappInfobipWabaId: 'messaging.whatsapp.infobip.waba_id',
+    whatsappInfobipPhoneNumberId: 'messaging.whatsapp.infobip.phone_number_id',
+    whatsappInfobipWebhookSecret: 'messaging.whatsapp.infobip.webhook_secret',
 } as const;
 
 interface SendMessageConfig {
@@ -50,6 +77,15 @@ interface SendMessageConfig {
     locale?: string;
     vars?: TemplateVars;
     idempotencyKey?: string;
+    // WhatsApp-specific (Phase 7)
+    messageType?: 'text' | 'template' | 'media';
+    templateName?: string;
+    languageCode?: string;
+    variables?: Record<string, string>;
+    mediaType?: WhatsAppMediaType;
+    mediaUrl?: string;
+    caption?: string;
+    filename?: string;
 }
 
 type DbTemplate = {
@@ -67,8 +103,25 @@ const DEFAULT_SERVICE = new MessagingService({
     sms: new BulkSmsAdapter(),
 });
 
+/**
+ * WhatsApp dispatcher. Kept separate from `MessagingService` because the
+ * WhatsApp adapter contract (`sendDirective`) diverges from the shared
+ * email/sms adapter shape — see `packages/messaging/src/adapters/whatsapp/`.
+ * Tests inject their own via `SendMessageDeps.whatsappAdapter`.
+ */
+const DEFAULT_WHATSAPP_ADAPTER = new WhatsappChannelAdapter();
+
 export interface SendMessageDeps {
     service?: MessagingService;
+    /** Override the WhatsApp adapter (Phase 7). */
+    whatsappAdapter?: WhatsappChannelAdapter;
+    /**
+     * Per-tenant messaging rate limiter (Phase 8). When omitted, no
+     * quota check is performed. When a send is rejected the step fails
+     * with `RATE_LIMITED` (retryable) and records a `failed`
+     * communication log so operators can trace blocked traffic.
+     */
+    rateLimiter?: MessagingRateLimiter;
     /**
      * Override template resolution. When omitted the handler reads from
      * `tenantSchema.emailTemplates` / `tenantSchema.smsTemplates`.
@@ -89,6 +142,8 @@ export interface SendMessageDeps {
 
 export interface CommunicationLogEntry {
     channel: MessageChannel;
+    /** Provider discriminator. Required for whatsapp, optional elsewhere. */
+    provider?: string;
     to: string;
     status: 'sent' | 'failed';
     subject?: string;
@@ -115,7 +170,6 @@ export async function executeSendMessageStep(
         return { success: false, error: parsed.error };
     }
     const cfg = parsed.value;
-    const service = deps.service ?? DEFAULT_SERVICE;
     const now = deps.now ?? (() => new Date());
 
     // Resolve recipient + vars against the workflow context.
@@ -151,6 +205,44 @@ export async function executeSendMessageStep(
     const idempotencyKey =
         cfg.idempotencyKey ??
         `${runtime.workflowRunId}:${runtime.stepKey}:${step.id}`;
+
+    // --- Per-tenant rate limit (Phase 8) -----------------------------------
+    if (deps.rateLimiter) {
+        const check = await deps.rateLimiter.consume(buildMessagingKey(runtime.tenantId, cfg.channel));
+        if (!check.allowed) {
+            await writeLog(runtime, deps, {
+                channel: cfg.channel,
+                to,
+                status: 'failed',
+                subject: cfg.subject,
+                bodyPreview: cfg.body?.slice(0, 160),
+                errorCode: 'RATE_LIMITED',
+                errorMessage: `Messaging rate limit exceeded for tenant ${runtime.tenantId} on channel ${cfg.channel}`,
+                idempotencyKey,
+                metadata: {
+                    stage: 'rate_limit',
+                    retryAfterMs: check.retryAfterMs,
+                    count: check.count,
+                },
+            });
+            return {
+                success: false,
+                error: {
+                    code: 'RATE_LIMITED',
+                    message: `Tenant ${runtime.tenantId} exceeded ${cfg.channel} messaging quota`,
+                    details: { retryable: true, retryAfterMs: check.retryAfterMs },
+                },
+            };
+        }
+    }
+
+    // --- WhatsApp (Phase 7) -------------------------------------------------
+    if (cfg.channel === 'whatsapp') {
+        return executeWhatsAppSend(cfg, to, vars, idempotencyKey, runtime, deps, now);
+    }
+
+    // --- Email / SMS (Phase 4) ---------------------------------------------
+    const service = deps.service ?? DEFAULT_SERVICE;
 
     // Build the messaging request.
     let request: SendMessageRequest;
@@ -288,12 +380,12 @@ function parseConfig(raw: Record<string, unknown> | undefined): ParseResult {
         return { ok: false, error: { code: 'INVALID_SEND_MESSAGE_CONFIG', message: 'config is required' } };
     }
     const channel = raw['channel'];
-    if (channel !== 'email' && channel !== 'sms') {
+    if (channel !== 'email' && channel !== 'sms' && channel !== 'whatsapp') {
         return {
             ok: false,
             error: {
                 code: 'INVALID_SEND_MESSAGE_CONFIG',
-                message: `channel must be 'email' or 'sms' (got ${String(channel)})`,
+                message: `channel must be 'email', 'sms', or 'whatsapp' (got ${String(channel)})`,
             },
         };
     }
@@ -305,6 +397,12 @@ function parseConfig(raw: Record<string, unknown> | undefined): ParseResult {
         };
     }
     const vars = (raw['vars'] as TemplateVars | undefined) ?? undefined;
+    const messageType = raw['messageType'];
+    const variablesRaw = raw['variables'];
+    const variables =
+        variablesRaw && typeof variablesRaw === 'object'
+            ? (variablesRaw as Record<string, string>)
+            : undefined;
     return {
         ok: true,
         value: {
@@ -319,6 +417,25 @@ function parseConfig(raw: Record<string, unknown> | undefined): ParseResult {
             vars,
             idempotencyKey:
                 typeof raw['idempotencyKey'] === 'string' ? (raw['idempotencyKey'] as string) : undefined,
+            messageType:
+                messageType === 'text' || messageType === 'template' || messageType === 'media'
+                    ? messageType
+                    : undefined,
+            templateName:
+                typeof raw['templateName'] === 'string' ? (raw['templateName'] as string) : undefined,
+            languageCode:
+                typeof raw['languageCode'] === 'string' ? (raw['languageCode'] as string) : undefined,
+            variables,
+            mediaType:
+                raw['mediaType'] === 'image' ||
+                    raw['mediaType'] === 'document' ||
+                    raw['mediaType'] === 'video' ||
+                    raw['mediaType'] === 'audio'
+                    ? (raw['mediaType'] as WhatsAppMediaType)
+                    : undefined,
+            mediaUrl: typeof raw['mediaUrl'] === 'string' ? (raw['mediaUrl'] as string) : undefined,
+            caption: typeof raw['caption'] === 'string' ? (raw['caption'] as string) : undefined,
+            filename: typeof raw['filename'] === 'string' ? (raw['filename'] as string) : undefined,
         },
     };
 }
@@ -429,6 +546,7 @@ async function writeLog(
         await runtime.tenantDb.insert(tenantSchema.communicationLogs).values({
             id: randomUUID(),
             channel: entry.channel,
+            provider: entry.provider ?? null,
             toAddress: entry.to,
             status: entry.status,
             subject: entry.subject,
@@ -456,4 +574,250 @@ async function writeLog(
             'Failed to persist communication_logs row',
         );
     }
+}
+
+// --- WhatsApp (Phase 7) -----------------------------------------------------
+
+/**
+ * Load tenant WhatsApp configuration from the tenant-secrets store. Returns
+ * null when the tenant has not completed provisioning (either provider key
+ * is absent or the provider-specific required fields are missing). The
+ * caller converts `null` into a `TENANT_NOT_CONFIGURED` step error.
+ */
+async function loadWhatsAppTenantConfig(
+    runtime: ToolExecutionRuntime,
+): Promise<TenantWhatsappCredentials | null> {
+    const provider = (await runtime.resolveSecret(
+        MESSAGING_SECRET_KEYS.whatsappProvider,
+    )) as WhatsAppProvider | null;
+    if (provider !== 'cloud_api' && provider !== 'infobip') return null;
+
+    if (provider === 'cloud_api') {
+        const [wabaId, phoneNumberId, businessToken, webhookVerifyToken, appSecret, graphApiVersion] =
+            await Promise.all([
+                runtime.resolveSecret(MESSAGING_SECRET_KEYS.whatsappCloudApiWabaId),
+                runtime.resolveSecret(MESSAGING_SECRET_KEYS.whatsappCloudApiPhoneNumberId),
+                runtime.resolveSecret(MESSAGING_SECRET_KEYS.whatsappCloudApiBusinessToken),
+                runtime.resolveSecret(MESSAGING_SECRET_KEYS.whatsappCloudApiWebhookVerifyToken),
+                runtime.resolveSecret(MESSAGING_SECRET_KEYS.whatsappCloudApiAppSecret),
+                runtime.resolveSecret(MESSAGING_SECRET_KEYS.whatsappCloudApiGraphApiVersion),
+            ]);
+        if (!wabaId || !phoneNumberId || !businessToken || !webhookVerifyToken || !appSecret) {
+            return null;
+        }
+        return {
+            provider: 'cloud_api',
+            wabaId,
+            phoneNumberId,
+            businessToken,
+            webhookVerifyToken,
+            appSecret,
+            graphApiVersion: graphApiVersion ?? 'v20.0',
+        };
+    }
+
+    const [baseUrl, apiKey, sender, webhookSecret] = await Promise.all([
+        runtime.resolveSecret(MESSAGING_SECRET_KEYS.whatsappInfobipBaseUrl),
+        runtime.resolveSecret(MESSAGING_SECRET_KEYS.whatsappInfobipApiKey),
+        runtime.resolveSecret(MESSAGING_SECRET_KEYS.whatsappInfobipSender),
+        runtime.resolveSecret(MESSAGING_SECRET_KEYS.whatsappInfobipWebhookSecret),
+    ]);
+    if (!baseUrl || !apiKey || !sender || !webhookSecret) return null;
+    return {
+        provider: 'infobip',
+        baseUrl,
+        apiKey,
+        sender,
+        webhookSecret,
+    };
+}
+
+function buildDirective(
+    cfg: SendMessageConfig,
+    to: string,
+    vars: TemplateVars,
+    idempotencyKey: string,
+): WhatsAppSendDirective {
+    const messageType = cfg.messageType ?? 'text';
+
+    if (messageType === 'text') {
+        const body = cfg.body ? interpolateTemplate(cfg.body, vars) : '';
+        return {
+            messageType: 'text',
+            text: { to, body, idempotencyKey },
+        };
+    }
+
+    if (messageType === 'template') {
+        const interpolatedVars: Record<string, string> = {};
+        if (cfg.variables) {
+            for (const [k, v] of Object.entries(cfg.variables)) {
+                interpolatedVars[k] = interpolateTemplate(v, vars);
+            }
+        }
+        return {
+            messageType: 'template',
+            template: {
+                to,
+                idempotencyKey,
+                template: {
+                    name: cfg.templateName!,
+                    languageCode: cfg.languageCode!,
+                    variables: interpolatedVars,
+                },
+            },
+        };
+    }
+
+    // media
+    return {
+        messageType: 'media',
+        media: {
+            to,
+            idempotencyKey,
+            mediaType: cfg.mediaType!,
+            mediaUrl: interpolateTemplate(cfg.mediaUrl!, vars),
+            caption: cfg.caption ? interpolateTemplate(cfg.caption, vars) : undefined,
+            filename: cfg.filename,
+        },
+    };
+}
+
+async function executeWhatsAppSend(
+    cfg: SendMessageConfig,
+    to: string,
+    vars: TemplateVars,
+    idempotencyKey: string,
+    runtime: ToolExecutionRuntime,
+    deps: SendMessageDeps,
+    now: () => Date,
+): Promise<StepExecutionResult> {
+    // Validate required fields per messageType. The authoring-time Zod
+    // schema in workflow-contracts enforces this already, but the runtime
+    // also checks because step.config can come from older drafts or test
+    // fixtures bypassing the authoring layer.
+    const messageType = cfg.messageType ?? 'text';
+    if (messageType === 'text' && !cfg.body) {
+        return failWhatsapp(runtime, deps, cfg, to, idempotencyKey, 'INVALID_SEND_MESSAGE_CONFIG', 'body is required for text messages');
+    }
+    if (messageType === 'template' && (!cfg.templateName || !cfg.languageCode)) {
+        return failWhatsapp(runtime, deps, cfg, to, idempotencyKey, 'INVALID_SEND_MESSAGE_CONFIG', 'templateName + languageCode are required for template messages');
+    }
+    if (messageType === 'media' && (!cfg.mediaType || !cfg.mediaUrl)) {
+        return failWhatsapp(runtime, deps, cfg, to, idempotencyKey, 'INVALID_SEND_MESSAGE_CONFIG', 'mediaType + mediaUrl are required for media messages');
+    }
+
+    const credentials = await loadWhatsAppTenantConfig(runtime);
+    if (!credentials) {
+        return failWhatsapp(
+            runtime,
+            deps,
+            cfg,
+            to,
+            idempotencyKey,
+            'TENANT_NOT_CONFIGURED',
+            'WhatsApp is not configured for this tenant',
+        );
+    }
+
+    const adapter = deps.whatsappAdapter ?? DEFAULT_WHATSAPP_ADAPTER;
+    const directive = buildDirective(cfg, to, vars, idempotencyKey);
+
+    try {
+        const result = await adapter.sendDirective(directive, credentials);
+
+        await writeLog(runtime, deps, {
+            channel: 'whatsapp',
+            provider: credentials.provider,
+            to,
+            status: 'sent',
+            bodyPreview:
+                directive.messageType === 'text'
+                    ? directive.text?.body?.slice(0, 160)
+                    : directive.messageType === 'template'
+                        ? `template:${directive.template?.template.name}`
+                        : `media:${directive.media?.mediaType}`,
+            providerMessageId: result.providerMessageId,
+            idempotencyKey,
+            sentAt: now(),
+            metadata: {
+                provider: credentials.provider,
+                messageType,
+                rawResponse: result.rawResponse,
+            },
+        });
+
+        return {
+            success: true,
+            output: {
+                channel: 'whatsapp',
+                provider: credentials.provider,
+                to,
+                providerMessageId: result.providerMessageId,
+                status: 'sent' as const,
+            },
+        };
+    } catch (err) {
+        const messagingErr =
+            err instanceof MessagingAdapterError
+                ? err
+                : new MessagingAdapterError({
+                    code: 'PROVIDER_ERROR',
+                    channel: 'whatsapp',
+                    message: err instanceof Error ? err.message : 'Unknown WhatsApp error',
+                });
+
+        await writeLog(runtime, deps, {
+            channel: 'whatsapp',
+            provider: credentials.provider,
+            to,
+            status: 'failed',
+            errorCode: messagingErr.code,
+            errorMessage: messagingErr.message,
+            idempotencyKey,
+            metadata: {
+                provider: credentials.provider,
+                messageType,
+                retryable: messagingErr.retryable,
+                providerStatus: messagingErr.providerStatus,
+                whatsappCode: (messagingErr.details as { whatsappCode?: string } | undefined)?.whatsappCode,
+                details: messagingErr.details,
+            },
+        });
+
+        return {
+            success: false,
+            error: {
+                code: messagingErr.code,
+                message: messagingErr.message,
+                details: {
+                    retryable: messagingErr.retryable,
+                    providerStatus: messagingErr.providerStatus,
+                    provider: credentials.provider,
+                    ...(messagingErr.details ?? {}),
+                },
+            },
+        };
+    }
+}
+
+async function failWhatsapp(
+    runtime: ToolExecutionRuntime,
+    deps: SendMessageDeps,
+    cfg: SendMessageConfig,
+    to: string,
+    idempotencyKey: string,
+    code: string,
+    message: string,
+): Promise<StepExecutionResult> {
+    await writeLog(runtime, deps, {
+        channel: 'whatsapp',
+        to,
+        status: 'failed',
+        errorCode: code,
+        errorMessage: message,
+        idempotencyKey,
+        metadata: { stage: 'prepare', messageType: cfg.messageType },
+    });
+    return { success: false, error: { code, message } };
 }

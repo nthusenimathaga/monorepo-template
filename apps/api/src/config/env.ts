@@ -120,6 +120,22 @@ export const env = {
     lokiApiKey: process.env['LOKI_API_KEY'] || '',
     lokiBatchIntervalSec: parseInt(process.env['LOKI_BATCH_INTERVAL_SEC'] || '5', 10),
   },
+
+  /**
+   * WhatsApp (Phase 7). All flags default to FALSE — Phase 7 ships dark
+   * behind feature flags so production tenants opt in per provider.
+   * Webhook routes and the worker's whatsapp branch both gate on
+   * `enabled` plus at least one provider flag.
+   */
+  whatsapp: {
+    enabled: process.env['FEATURE_WHATSAPP_ENABLED'] === 'true',
+    enableCloudApi: process.env['FEATURE_WHATSAPP_PROVIDER_CLOUD_API'] === 'true',
+    enableInfobip: process.env['FEATURE_WHATSAPP_PROVIDER_INFOBIP'] === 'true',
+    // Optional: custom Graph API version for Cloud API. Tenants may also
+    // override per-tenant via the `messaging.whatsapp.cloud_api.graph_api_version`
+    // secret key.
+    cloudApiGraphVersion: process.env['WHATSAPP_CLOUD_API_GRAPH_VERSION'] || 'v20.0',
+  },
 } as const;
 
 export type Env = typeof env;

@@ -4,7 +4,7 @@
  * in Node-only modules.
  */
 
-export type MessageChannel = 'email' | 'sms';
+export type MessageChannel = 'email' | 'sms' | 'whatsapp';
 
 /**
  * Variable bag for template interpolation. Every value is stringified before

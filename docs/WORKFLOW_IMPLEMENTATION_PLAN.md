@@ -292,38 +292,96 @@ Status: **Complete** — `packages/workflow-contracts` is the source of truth fo
 
 ---
 
-## Phase 7: WhatsApp Channel
+## Phase 7: WhatsApp Channel (v2)
 
 ### Scope
 
-- Add WhatsApp provider adapter in `packages/messaging`.
-- Extend `send_message` channel enum to include `whatsapp`.
-- Optional inbound webhook trigger path for follow-up workflows.
+- Ship WhatsApp as a first-class outbound and inbound channel via two interchangeable providers behind one adapter contract:
+  - `cloud_api`: direct Meta Cloud API (Graph API on `graph.facebook.com`).
+  - `infobip`: Infobip WhatsApp channel (Tech Provider model, including Embedded Signup).
+- Extend the `send_message` step to accept `channel: 'whatsapp'` with `messageType ∈ { text, template, media }`.
+- Provision per-tenant webhooks for inbound messages, delivery statuses, quality updates, and (Infobip only) registration status, funnelling all events into the outbox for deduped processing.
+- Ship a new `whatsapp_message` workflow trigger, gated by feature flags so the DAG and DB migrations are in place without exposing the channel until a tenant is onboarded.
+
+### Non-Goals
+
+- Building the Embedded Signup UI flow (the schema + share-waba wiring lands here; the UI is a separate track).
+- Multi-region routing / least-cost provider selection.
+- Template management (creation / approval). Templates are referenced by name + language; authoring remains in Meta Business Manager / Infobip Portal.
 
 ### Implementation Tasks
 
-- Implement WhatsApp credentials lookup from tenant vault.
-- Add message send flow and provider error normalization.
-- Add optional inbound webhook and mapping to triggers.
+- **`packages/messaging` — adapter layer**
+  - Add `adapters/whatsapp/{types,errors,index}.ts` defining `WhatsAppAdapter`, `WhatsAppProvider = 'cloud_api' | 'infobip'`, `WhatsAppTenantConfig` (discriminated by `provider`), `SendTextInput | SendTemplateInput | SendMediaInput`, and `SendResult`.
+  - Implement `cloud-api/adapter.ts` + `infobip/adapter.ts` with per-provider `request-builder.ts`, `response-mapper.ts`, and `webhook.ts` modules.
+  - Add `resolveWhatsAppAdapter(cfg, deps)` factory and a `WhatsappChannelAdapter` bridge that implements `MessagingAdapter<TenantWhatsappCredentials>`. The bridge exposes `sendDirective(directive, credentials)` as the sole worker entrypoint; the inherited `send()` method throws to prevent accidental routing through the email/SMS path (which would strip WhatsApp-specific fields).
+  - Map provider errors onto a shared `WhatsAppErrorCode` union (`RATE_LIMITED`, `UPSTREAM_5XX`, `ACCESS_TOKEN_INVALID`, `RECIPIENT_NOT_ON_WHATSAPP`, `OUTSIDE_24H_WINDOW`, `TEMPLATE_NOT_APPROVED`, `TEMPLATE_PARAM_MISMATCH`, `INVALID_PHONE`, …) with an `isRetryable(code)` helper; convert to `MessagingAdapterError` at the bridge boundary.
+
+- **`packages/workflow-contracts` — DAG surface**
+  - Extend the `send_message` schema to accept `channel: 'whatsapp'` with a `superRefine` enforcing the three `messageType` shapes (`text` requires `body`; `template` requires `templateName` + `languageCode` and accepts numbered `variables`; `media` requires `mediaType` + `mediaUrl`).
+  - Add `whatsapp_message` to `TRIGGER_TYPES` and wire the corresponding `workflowTriggers` config schema (filters by `direction`, `messageType`, and optional `fromAddress` / `toAddress`).
+
+- **Tenant secrets & feature flags**
+  - Secret key convention: `messaging.whatsapp.{cloud_api|infobip}.{field}` plus a provider selector `messaging.whatsapp.provider`. All secrets are AES-encrypted in the control DB `tenantSecrets` table and resolved via the worker's `runtime.resolveSecret(key)` / API's `resolveTenantSecret`.
+  - Cloud API keys: `wabaId`, `phoneNumberId`, `displayPhoneNumber`, `businessToken`, `webhookVerifyToken`, `appSecret`, `graphApiVersion` (default `v20.0`).
+  - Infobip keys: `baseUrl`, `apiKey`, `sender`, `wabaId`, `phoneNumberId`, `webhookSecret`.
+  - Environment flags (all default **false**): `FEATURE_WHATSAPP_ENABLED`, `FEATURE_WHATSAPP_PROVIDER_CLOUD_API`, `FEATURE_WHATSAPP_PROVIDER_INFOBIP`, plus `WHATSAPP_CLOUD_API_GRAPH_VERSION`.
+
+- **Tenant DB schema (migration `0009_whatsapp_channel`)**
+  - Add `provider text` column to `communication_logs` (+ channel/provider index).
+  - Create enums `whatsapp_provider` and `whatsapp_channel_status`.
+  - Create `whatsapp_channel_state` (provider/WABA/phone/verified name/quality/status/last error/last sync) with unique `(provider, phoneNumberId)`.
+  - Create `whatsapp_inbound_events` (provider, wamid, kind, phone/WABA, from/to, direction, messageType, status, payload, FK → `outbox_events` set-null) with unique `(provider, wamid)` for dedupe.
+  - Append `'whatsapp_message'` to the existing `workflow_trigger_type` enum.
+
+- **Worker — `send_message` branch**
+  - Extend `SendMessageConfig` to carry `messageType`, `templateName`, `languageCode`, `variables`, `mediaType`, `mediaUrl`, `caption`, `filename`.
+  - On `channel === 'whatsapp'`, load tenant credentials via `resolveSecret`, construct a `WhatsAppSendDirective` (inputs carry `to` + idempotency key), call `deps.whatsappAdapter.sendDirective(directive, credentials)`, and write a `communication_logs` row with `provider`, `messageType`, and `whatsappCode` metadata. Propagate `retryable` from `MessagingAdapterError` onto the step result.
+  - Return `TENANT_NOT_CONFIGURED` when the provider secret is absent; return `INVALID_CONFIG` when a directive fails messageType-specific validation.
+
+- **API — webhook routes (gated by `env.whatsapp.enabled`)**
+  - Mount `whatsappWebhooksRouter` at `/integrations/whatsapp/*`; the feature-flag guard returns 404 when disabled so the surface area is invisible in production until explicitly turned on.
+  - `GET  /cloud-api/webhook?tenantId=...` — echoes `hub.challenge` when `verifyCloudApiChallenge` succeeds (token + mode match), else 403.
+  - `POST /cloud-api/webhook` — raw body (`express.raw({ type: '*/*', limit: '1mb' })`) for HMAC verification. Resolve tenant by looking up `phone_number_id` in `whatsapp_channel_state` (Phase 8 will add a cache; the current O(n) scan is acknowledged). Verify `X-Hub-Signature-256` via `verifyCloudApiSignature`, normalise via `normaliseCloudApiEvents`, persist with dedupe.
+  - `POST /infobip/webhook?tenantId=...` — raw body, verify via `verifyInfobipSignature`. Try `extractRegistrationPayload` first — on match, upsert `whatsapp_channel_state` (`onConflictDoUpdate` on `(provider, phoneNumberId)`) with the latest registration status; otherwise normalise events and persist.
+  - `persistEventWithDedupe(db, provider, event)` runs in a transaction: insert an `outbox_events` row (`eventType='whatsapp.message'`, `aggregateType='whatsapp_event'`, random-UUID `aggregateId`, normalised event as `payloadJson`) and insert `whatsapp_inbound_events` with unique `(provider, wamid)` dedupe. Events without a native wamid (e.g. quality updates) get a synthetic `${kind}:${uuid}` wamid so the unique constraint still applies and retries dedupe.
 
 ### Test Gate (must pass)
 
-- Unit tests for adapter request building and error mapping.
-- Worker integration test for `send_message` channel `whatsapp`.
-- If inbound enabled: webhook signature and trigger fan-out tests.
+- **Messaging package (`pnpm --filter @neon-monorepo/messaging test`)**
+  - Cloud API request builders (text/template/media) and `mapCloudApiError` code table (`130429` → RATE_LIMITED/retryable, `190` → ACCESS_TOKEN_INVALID/non-retryable, `5xx` → UPSTREAM_5XX/retryable).
+  - Cloud API webhook `verifyChallenge`, `verifySignature` (timing-safe; rejects tampered body), `normaliseCloudApiEvents` for inbound and outbound.
+  - Infobip request builders (numeric placeholder sort) and `mapInfobipError` code table (401, 429, 5xx, `NUMBER_NOT_ON_WHATSAPP`).
+  - Infobip webhook signature verifier (accepts `sha256=` prefix), `normaliseInfobipEvents` (inbound/status), `extractRegistrationPayload` (FINISHED/FAILED/ignores message payloads).
+  - Adapter factory dispatch (`resolveWhatsAppAdapter` + `WhatsappChannelAdapter.sendDirective` by `messageType`) and `WhatsAppError` → `MessagingAdapterError` mapping.
+
+- **Worker (`pnpm --filter @neon-monorepo/worker test`)**
+  - `send_message` + `channel: 'whatsapp'` happy path through a stubbed `WhatsappChannelAdapter` for both providers.
+  - Template variable interpolation pulling from both explicit `variables` and `context`.
+  - `TENANT_NOT_CONFIGURED` when provider secret missing.
+  - Retryable `MessagingAdapterError` propagates to the step result and the `communication_logs` failed row.
+
+- **Contracts**
+  - `TRIGGER_TYPES` baseline assertion updated to include `whatsapp_message`; existing send_message tests unchanged.
 
 ### Exit Criteria
 
-- WhatsApp outbound send works with tenant-owned credentials.
-- Communication logs capture WhatsApp delivery attempts.
+- Outbound WhatsApp send works end-to-end via either provider, with the provider selection driven purely by the tenant's `messaging.whatsapp.provider` secret (no worker/config branching at the DAG level).
+- Inbound messages and delivery statuses land in `outbox_events` exactly once under retry, and the `whatsapp_message` trigger can fan out follow-up workflows.
+- `whatsapp_channel_state` tracks provisioning status (especially for Infobip's multi-step registration), so operators can diagnose a blocked tenant without grepping logs.
+- All feature flags default **false** in every environment; enabling them is a deliberate per-environment action.
 
 ### Rollback Plan
 
-- Disable WhatsApp feature flag only; retain SMS/Email support.
+- Flip `FEATURE_WHATSAPP_ENABLED=false` — route surface disappears (404) and the worker branch refuses to load credentials. Email/SMS paths are untouched.
+- For a hot regression, additionally disable one provider via `FEATURE_WHATSAPP_PROVIDER_CLOUD_API=false` / `FEATURE_WHATSAPP_PROVIDER_INFOBIP=false`; tenants on the disabled provider fail with `TENANT_NOT_CONFIGURED` rather than silently routing to the other provider.
+- Migration is additive (new tables + new enum values + new nullable column) so no schema rollback is required to disable the channel.
 
 ---
 
 ## Phase 8: Hardening and Production Readiness
+
+Status: **Complete** — per-tenant messaging rate limiter, WhatsApp phone-number → tenant cache, SQS queue-depth + DLQ monitor helpers, pure scheduler reconciler (`computeReconciliation` + `reconcileSchedules`), OTel spans wrapping every worker step, and the production runbook (`docs/operations/workflow-runbook.md`). See `/memories/repo/workflow-phase-8-hardening.md` for the full deliverable list. Remaining follow-ups (Redis-backed limiter, real EventBridge adapter, automated drift remediation, load/chaos harness) are explicitly deferred.
 
 ### Scope
 

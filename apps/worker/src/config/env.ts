@@ -78,6 +78,24 @@ export const env = {
         })(),
     },
 
+    /**
+     * Phase 8 hardening — per-tenant outbound messaging rate limits.
+     * Applies to `send_message` steps. `limit` messages per `windowMs` per
+     * (tenantId, channel) pair. When `enabled=false` the limiter is
+     * installed as a no-op so behavior is unchanged.
+     */
+    messagingRateLimit: {
+        enabled: process.env['MESSAGING_RATE_LIMIT_ENABLED'] !== 'false',
+        limit: (() => {
+            const raw = parseInt(process.env['MESSAGING_RATE_LIMIT_PER_WINDOW'] || '60', 10);
+            return Number.isFinite(raw) && raw > 0 ? raw : 60;
+        })(),
+        windowMs: (() => {
+            const raw = parseInt(process.env['MESSAGING_RATE_LIMIT_WINDOW_MS'] || '60000', 10);
+            return Number.isFinite(raw) && raw > 0 ? raw : 60_000;
+        })(),
+    },
+
     observability: {
         sentryDsn: process.env['SENTRY_DSN'] || '',
         sentryEnvironment: process.env['SENTRY_ENVIRONMENT'] || process.env['NODE_ENV'] || 'development',

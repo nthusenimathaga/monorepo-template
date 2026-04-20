@@ -60,6 +60,20 @@ export interface SchedulerAdapter {
     createSchedule(input: CreateScheduleInput): Promise<void>;
     updateSchedule(input: UpdateScheduleInput): Promise<void>;
     deleteSchedule(name: string): Promise<void>;
+    /**
+     * List every schedule the adapter currently manages. Optional because
+     * the no-op/logging adapters cannot answer truthfully. Used by the
+     * Phase 8 reconciler to detect drift between DB rows and the
+     * scheduler provider. Returns enough info to compare against a DB row
+     * (name + expression + enabled state).
+     */
+    listSchedules?(): Promise<ListedSchedule[]>;
+}
+
+export interface ListedSchedule {
+    name: string;
+    expression: string;
+    enabled: boolean;
 }
 
 /**
@@ -139,6 +153,14 @@ export class InMemorySchedulerAdapter implements SchedulerAdapter {
         this.calls.push({ op: 'delete', name });
         if (this.failures.delete) throw new Error('scheduler delete failed');
         this.schedules.delete(name);
+    }
+
+    async listSchedules(): Promise<ListedSchedule[]> {
+        return Array.from(this.schedules.entries()).map(([name, s]) => ({
+            name,
+            expression: s.expression,
+            enabled: s.enabled,
+        }));
     }
 
     /**

@@ -15,11 +15,26 @@ import {
 
 describe('STEP_TYPES / TRIGGER_TYPES', () => {
     test('step types tuple is exactly the Phase 0 baseline set', () => {
-        assert.deepEqual([...STEP_TYPES].sort(), ['ai_agent', 'condition', 'delay', 'send_message', 'trigger']);
+        assert.deepEqual(
+            [...STEP_TYPES].sort(),
+            [
+                'ai_agent',
+                'api_call',
+                'condition',
+                'create_record',
+                'delay',
+                'fetch_data',
+                'log_event',
+                'loop_records',
+                'send_message',
+                'trigger',
+                'update_record',
+            ],
+        );
     });
 
     test('trigger types tuple is exactly the Phase 0 baseline set', () => {
-        assert.deepEqual([...TRIGGER_TYPES].sort(), ['api', 'cron', 'manual', 'record_created', 'record_updated', 'scheduled', 'webhook']);
+        assert.deepEqual([...TRIGGER_TYPES].sort(), ['api', 'cron', 'manual', 'record_created', 'record_updated', 'scheduled', 'webhook', 'whatsapp_message']);
     });
 
     test('http is not a step type (Phase 1 drift fix)', () => {

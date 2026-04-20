@@ -389,6 +389,12 @@ export const communicationLogs = pgTable(
         channel: communicationChannelEnum('channel').notNull(),
         toAddress: text('to_address').notNull(),
         status: communicationStatusEnum('status').notNull().default('queued'),
+        /**
+         * Provider-specific discriminator within a channel. Optional for
+         * email/sms (one provider each today) but required context for
+         * whatsapp, which supports `cloud_api` and `infobip` side-by-side.
+         */
+        provider: text('provider'),
         subject: text('subject'),
         bodyPreview: text('body_preview'),
         providerMessageId: text('provider_message_id'),
@@ -426,6 +432,7 @@ export const workflowTriggerTypeEnum = pgEnum('workflow_trigger_type', [
     'webhook',
     'record_created',
     'record_updated',
+    'whatsapp_message',
 ]);
 
 /**
@@ -501,5 +508,91 @@ export const webhookDeliveries = pgTable(
             table.idempotencyKey,
         ),
         receivedAtIdx: index('webhook_deliveries_received_at_idx').on(table.receivedAt),
+    }),
+);
+
+// --- WhatsApp Channel State (Phase 7) ---
+
+export const whatsappProviderEnum = pgEnum('whatsapp_provider', [
+    'cloud_api',
+    'infobip',
+]);
+
+export const whatsappChannelStatusEnum = pgEnum('whatsapp_channel_status', [
+    'pending',
+    'active',
+    'disabled',
+    'failed',
+]);
+
+/**
+ * Per-tenant WhatsApp number state. One row per (provider, phoneNumberId)
+ * pair; most tenants have a single row. Populated by the Embedded Signup
+ * completion endpoint (Cloud API) or the Infobip registration webhook
+ * (Infobip). `status = 'disabled'` is driven by provider-side events such
+ * as Meta de-authorization or quality downgrade to RED.
+ */
+export const whatsappChannelState = pgTable(
+    'whatsapp_channel_state',
+    {
+        id: uuid('id').defaultRandom().primaryKey(),
+        provider: whatsappProviderEnum('provider').notNull(),
+        wabaId: text('waba_id'),
+        phoneNumberId: text('phone_number_id').notNull(),
+        displayNumber: text('display_number'),
+        verifiedName: text('verified_name'),
+        qualityRating: text('quality_rating'), // 'GREEN' | 'YELLOW' | 'RED' | null
+        status: whatsappChannelStatusEnum('status').notNull().default('pending'),
+        lastError: text('last_error'),
+        lastSyncAt: timestamp('last_sync_at', { withTimezone: true }),
+        metadata: jsonb('metadata'),
+        createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+        updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+    },
+    (table) => ({
+        providerPhoneUnique: uniqueIndex('whatsapp_channel_state_provider_phone_uidx').on(
+            table.provider,
+            table.phoneNumberId,
+        ),
+        wabaIdx: index('whatsapp_channel_state_waba_idx').on(table.wabaId),
+        statusIdx: index('whatsapp_channel_state_status_idx').on(table.status),
+    }),
+);
+
+/**
+ * WhatsApp webhook dedupe ledger. Replaces the Redis `wa:seen:{wamid}` TTL
+ * store: unique `(provider, wamid)` means the first webhook to arrive wins,
+ * any replay is rejected at the DB layer inside the same transaction as the
+ * outbox insert. `kind` retains the normalised event type so operational
+ * queries can distinguish inbound messages from delivery statuses without
+ * reparsing the raw payload.
+ */
+export const whatsappInboundEvents = pgTable(
+    'whatsapp_inbound_events',
+    {
+        id: uuid('id').defaultRandom().primaryKey(),
+        provider: whatsappProviderEnum('provider').notNull(),
+        wamid: text('wamid').notNull(),
+        kind: text('kind').notNull(), // 'message' | 'status' | 'phone_number_quality_update' | 'account_update'
+        phoneNumberId: text('phone_number_id'),
+        wabaId: text('waba_id'),
+        fromAddress: text('from_address'),
+        toAddress: text('to_address'),
+        direction: text('direction'), // 'inbound' | 'outbound' | null
+        messageType: text('message_type'),
+        status: text('status'),
+        payload: jsonb('payload').notNull(),
+        outboxEventId: uuid('outbox_event_id').references(() => outboxEvents.id, {
+            onDelete: 'set null',
+        }),
+        receivedAt: timestamp('received_at', { withTimezone: true }).defaultNow().notNull(),
+    },
+    (table) => ({
+        providerWamidUnique: uniqueIndex('whatsapp_inbound_events_provider_wamid_uidx').on(
+            table.provider,
+            table.wamid,
+        ),
+        receivedAtIdx: index('whatsapp_inbound_events_received_at_idx').on(table.receivedAt),
+        phoneNumberIdx: index('whatsapp_inbound_events_phone_idx').on(table.phoneNumberId),
     }),
 );

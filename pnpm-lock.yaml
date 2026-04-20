@@ -31,6 +31,9 @@ importers:
       '@neon-monorepo/db':
         specifier: workspace:*
         version: link:../../packages/db
+      '@neon-monorepo/messaging':
+        specifier: workspace:*
+        version: link:../../packages/messaging
       '@neon-monorepo/sqs':
         specifier: workspace:*
         version: link:../../packages/sqs

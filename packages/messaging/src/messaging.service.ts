@@ -151,6 +151,17 @@ export class MessagingService {
     private pickAdapter(
         channel: MessageChannel,
     ): MessagingAdapter<TenantEmailCredentials> | MessagingAdapter<TenantSmsCredentials> {
+        // WhatsApp has its own adapter contract (`WhatsappChannelAdapter`)
+        // invoked directly by the worker. Callers that try to route
+        // whatsapp through `MessagingService.send()` (which is intended for
+        // rendered text bodies with subject/body only) will get this error.
+        if (channel === 'whatsapp') {
+            throw new MessagingAdapterError({
+                code: 'INVALID_CONFIG',
+                channel,
+                message: 'WhatsApp sends must go through WhatsappChannelAdapter.sendDirective, not MessagingService.send',
+            });
+        }
         const adapter =
             channel === 'email' ? this.adapters.email : this.adapters.sms;
         if (!adapter) {

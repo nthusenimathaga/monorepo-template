@@ -37,6 +37,7 @@
     "@neondatabase/serverless": "^0.10.4",
     "@neon-monorepo/db": "workspace:*",
     "@neon-monorepo/sqs": "workspace:*",
+    "@neon-monorepo/messaging": "workspace:*",
     "@neon-monorepo/workflow-contracts": "workspace:*",
     "@sentry/node": "^8.47.0",
     "@honeycombio/opentelemetry-node": "^0.7.2",

@@ -10,22 +10,47 @@
 /**
  * Step types supported by the workflow execution worker today.
  *
- * Reserved additions (not yet part of the union) are introduced in later
- * phases:
- *   - Phase 6: `fetch_data`, `api_call`, `loop_records`,
- *              `create_record`, `update_record`, `log_event`
+ * Phase 6 additions: `fetch_data`, `api_call`, `loop_records`,
+ * `create_record`, `update_record`, `log_event`. These operate against the
+ * Phase 2 dynamic data model (`fetch_data`, `*_record`), make outbound REST
+ * calls with per-tenant credentials (`api_call`), iterate over record sets
+ * (`loop_records`), and append structured entries to `workflow_logs`
+ * (`log_event`).
  *
  * The stale `http` value that existed only in `apps/api/src/types/workflow.ts`
- * has been removed. `api_call` will replace it when Phase 6 lands.
+ * has been removed; `api_call` replaces it.
  */
-export type StepType = 'trigger' | 'delay' | 'condition' | 'ai_agent' | 'send_message';
+export type StepType =
+    | 'trigger'
+    | 'delay'
+    | 'condition'
+    | 'ai_agent'
+    | 'send_message'
+    | 'fetch_data'
+    | 'api_call'
+    | 'loop_records'
+    | 'create_record'
+    | 'update_record'
+    | 'log_event';
 
 /**
  * Ordered, readonly list of supported step types. Prefer using this tuple
  * (via `z.enum(STEP_TYPES)` or `new Set(STEP_TYPES)`) rather than
  * redeclaring the set in each consumer.
  */
-export const STEP_TYPES = ['trigger', 'delay', 'condition', 'ai_agent', 'send_message'] as const satisfies readonly StepType[];
+export const STEP_TYPES = [
+    'trigger',
+    'delay',
+    'condition',
+    'ai_agent',
+    'send_message',
+    'fetch_data',
+    'api_call',
+    'loop_records',
+    'create_record',
+    'update_record',
+    'log_event',
+] as const satisfies readonly StepType[];
 
 /**
  * Trigger types recorded on workflow runs and supported by the `workflow_triggers` table.
@@ -41,7 +66,8 @@ export type TriggerType =
     | 'webhook'
     | 'cron'
     | 'record_created'
-    | 'record_updated';
+    | 'record_updated'
+    | 'whatsapp_message';
 
 export const TRIGGER_TYPES = [
     'manual',
@@ -51,6 +77,7 @@ export const TRIGGER_TYPES = [
     'cron',
     'record_created',
     'record_updated',
+    'whatsapp_message',
 ] as const satisfies readonly TriggerType[];
 
 /**

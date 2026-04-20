@@ -34,3 +34,47 @@ export { interpolateTemplate, MessagingTemplateError } from './templating.js';
 export { ResendEmailAdapter } from './adapters/resend-email.adapter.js';
 export { BulkSmsAdapter } from './adapters/bulksms.adapter.js';
 export { MessagingService } from './messaging.service.js';
+
+// --- WhatsApp (Phase 7) -----------------------------------------------------
+export {
+    resolveWhatsAppAdapter,
+    WhatsappChannelAdapter,
+    CloudApiAdapter,
+    InfobipAdapter,
+    WhatsAppError,
+    isWhatsAppRetryable,
+    verifyCloudApiChallenge,
+    verifyCloudApiSignature,
+    verifyInfobipSignature,
+    normaliseCloudApiEvents,
+    normaliseInfobipEvents,
+    extractRegistrationPayload,
+    buildShareWabaRequest,
+} from './adapters/whatsapp/index.js';
+
+export type {
+    AdapterDeps,
+    CloudApiTenantConfig,
+    InfobipTenantConfig,
+    MarkReadInput,
+    Msisdn,
+    SendMediaInput,
+    SendResult,
+    SendTemplateInput,
+    SendTextInput,
+    WhatsAppAdapter,
+    WhatsAppErrorCode,
+    WhatsAppLogger,
+    WhatsAppMediaPayload,
+    WhatsAppMediaType,
+    WhatsAppProvider,
+    WhatsAppTemplateRef,
+    WhatsAppTenantConfig,
+    TenantWhatsappCredentials,
+    WhatsAppSendDirective,
+    NormalisedWhatsAppEvent,
+    WhatsAppEventDirection,
+    WhatsAppEventKind,
+    InfobipRegistrationUpdate,
+    InfobipWebhookPayload,
+} from './adapters/whatsapp/index.js';

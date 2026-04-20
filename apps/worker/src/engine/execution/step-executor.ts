@@ -15,8 +15,37 @@ import type { ToolExecutionRuntime } from '../tools/tool-registry.js';
 import { incrementAgentRun, incrementAgentToolCall, incrementAgentOutboundCall, tryAcquireConcurrentAgentSlot, releaseConcurrentAgentSlot } from './agent-quota.js';
 import { isAIAgentKillSwitchActive, isTenantInRollout } from './rollout.js';
 import { executeSendMessageStep } from './send-message.js';
+import {
+    InMemoryMessagingRateLimiter,
+    NoopMessagingRateLimiter,
+    type MessagingRateLimiter,
+} from '../../utils/messaging-rate-limit.js';
+import {
+    executeApiCallStep,
+    executeCreateRecordStep,
+    executeFetchDataStep,
+    executeLogEventStep,
+    executeLoopRecordsStep,
+    executeUpdateRecordStep,
+} from './step-handlers.js';
 
 const tracer = trace.getTracer('neon-monorepo-worker.ai-agent');
+/** Phase 8 — narrower tracer used for step-type spans (non-AI). */
+const stepTracer = trace.getTracer('neon-monorepo-worker.step');
+
+/**
+ * Process-scoped messaging rate limiter (Phase 8). Installed as a no-op
+ * when `MESSAGING_RATE_LIMIT_ENABLED=false`. A single fixed-window counter
+ * per (tenantId, channel) pair guards against runaway workflows before we
+ * hit the provider API. Cross-process accuracy is best-effort today; a
+ * distributed Redis-backed variant is the next step.
+ */
+const messagingRateLimiter: MessagingRateLimiter = env.messagingRateLimit.enabled
+    ? new InMemoryMessagingRateLimiter({
+        limit: env.messagingRateLimit.limit,
+        windowMs: env.messagingRateLimit.windowMs,
+    })
+    : new NoopMessagingRateLimiter();
 
 /**
  * Canonical tenant secret key for per-tenant AI provider credentials.
@@ -100,67 +129,104 @@ export async function executeStep(
     context: Record<string, unknown>,
     runtime: ToolExecutionRuntime,
 ): Promise<StepExecutionResult> {
-    const startTime = Date.now();
+    // Phase 8 — wrap every step execution in an OTel span so the
+    // distributed trace carries through to Honeycomb. AI-agent steps emit
+    // their own nested spans via the existing `tracer` binding; this
+    // outer span is the attachment point.
+    return stepTracer.startActiveSpan(
+        `workflow.step.${step.type}`,
+        {
+            attributes: {
+                'workflow.tenant_id': runtime.tenantId,
+                'workflow.workflow_id': runtime.workflowId,
+                'workflow.workflow_run_id': runtime.workflowRunId,
+                'workflow.step_id': step.id,
+                'workflow.step_key': runtime.stepKey,
+                'workflow.step_type': step.type,
+            },
+        },
+        async (span) => {
+            const startTime = Date.now();
+            try {
+                logger.info({ stepId: step.id, stepType: step.type }, 'Executing workflow step');
 
-    try {
-        logger.info({ stepId: step.id, stepType: step.type }, 'Executing workflow step');
+                let result: StepExecutionResult = await routeStep(step, context, runtime);
 
-        // Route to step-type-specific handler
-        let result: StepExecutionResult;
-
-        switch (step.type) {
-            case 'trigger':
-                result = await executeTrigggerStep(step, context);
-                break;
-
-            case 'delay':
-                result = await executeDelayStep(step, context);
-                break;
-
-            case 'condition':
-                result = await executeConditionStep(step, context);
-                break;
-
-            case 'ai_agent':
-                result = await executeAIAgentStep(step, context, runtime);
-                break;
-
-            case 'send_message':
-                result = await executeSendMessageStep(step, context, runtime);
-                break;
-
-            default:
-                result = {
+                const duration = Date.now() - startTime;
+                logger.info(
+                    { stepId: step.id, success: result.success, duration },
+                    'Step execution completed',
+                );
+                span.setAttribute('workflow.step.success', result.success);
+                span.setAttribute('workflow.step.duration_ms', duration);
+                if (!result.success && result.error) {
+                    span.setAttribute('workflow.step.error_code', result.error.code);
+                    span.setStatus({ code: SpanStatusCode.ERROR, message: result.error.message });
+                }
+                return result;
+            } catch (error) {
+                const duration = Date.now() - startTime;
+                logger.error(
+                    { stepId: step.id, error, duration },
+                    'Step execution failed with exception',
+                );
+                span.setAttribute('workflow.step.duration_ms', duration);
+                span.setStatus({
+                    code: SpanStatusCode.ERROR,
+                    message: error instanceof Error ? error.message : 'Unknown error',
+                });
+                return {
                     success: false,
                     error: {
-                        code: 'UNKNOWN_STEP_TYPE',
-                        message: `Unknown step type: ${step.type}`,
+                        code: 'EXECUTION_ERROR',
+                        message: error instanceof Error ? error.message : 'Unknown error',
+                        details: error instanceof Error ? { stack: error.stack } : undefined,
                     },
                 };
-        }
+            } finally {
+                span.end();
+            }
+        },
+    );
+}
 
-        const duration = Date.now() - startTime;
-        logger.info(
-            { stepId: step.id, success: result.success, duration },
-            'Step execution completed',
-        );
-
-        return result;
-    } catch (error) {
-        const duration = Date.now() - startTime;
-        logger.error(
-            { stepId: step.id, error, duration },
-            'Step execution failed with exception',
-        );
-
-        return {
-            success: false,
-            error: {
-                code: 'EXECUTION_ERROR',
-                message: error instanceof Error ? error.message : 'Unknown error',
-                details: error instanceof Error ? { stack: error.stack } : undefined,
-            },
-        };
+/** Route a step to its handler; extracted so the span wrapper stays tidy. */
+async function routeStep(
+    step: WorkflowStep,
+    context: Record<string, unknown>,
+    runtime: ToolExecutionRuntime,
+): Promise<StepExecutionResult> {
+    switch (step.type) {
+        case 'trigger':
+            return executeTrigggerStep(step, context);
+        case 'delay':
+            return executeDelayStep(step, context);
+        case 'condition':
+            return executeConditionStep(step, context);
+        case 'ai_agent':
+            return executeAIAgentStep(step, context, runtime);
+        case 'send_message':
+            return executeSendMessageStep(step, context, runtime, { rateLimiter: messagingRateLimiter });
+        case 'fetch_data':
+            return executeFetchDataStep(step, context, runtime);
+        case 'api_call':
+            return executeApiCallStep(step, context, runtime);
+        case 'loop_records':
+            return executeLoopRecordsStep(step, context, runtime);
+        case 'create_record':
+            return executeCreateRecordStep(step, context, runtime);
+        case 'update_record':
+            return executeUpdateRecordStep(step, context, runtime);
+        case 'log_event':
+            return executeLogEventStep(step, context, runtime);
+        default:
+            return {
+                success: false,
+                error: {
+                    code: 'UNKNOWN_STEP_TYPE',
+                    message: `Unknown step type: ${step.type}`,
+                },
+            };
     }
 }
 

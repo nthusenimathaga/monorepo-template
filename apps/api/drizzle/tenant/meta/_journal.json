@@ -64,6 +64,13 @@
       "when": 1778217600000,
       "tag": "0008_workflow_triggers",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1778822400000,
+      "tag": "0009_whatsapp_channel",
+      "breakpoints": true
     }
   ]
 }
