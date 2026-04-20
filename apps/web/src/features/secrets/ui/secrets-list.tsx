@@ -2,10 +2,14 @@ import { useState } from 'react';
 import { Button, Card } from '@heroui/react';
 import { apiClient } from '#/lib/api/core/client';
 import { ThemedAlert } from '#/features/auth/ui/themed-alert';
+import { usePermissions } from '#/features/auth/model/use-permissions';
 import { useSecrets } from '../model/use-secrets';
 
 export function SecretsList() {
     const { secrets, loading, error, refetch } = useSecrets();
+    const { has } = usePermissions();
+    const canWrite = has('secrets:write');
+    const canDelete = has('secrets:delete');
 
     const [showForm, setShowForm] = useState(false);
     const [keyInput, setKeyInput] = useState('');
@@ -57,15 +61,17 @@ export function SecretsList() {
         <div className="mx-auto flex w-full max-w-5xl flex-col gap-6">
             <div className="flex flex-wrap items-center justify-between gap-3">
                 <h1 className="font-display text-3xl font-extrabold text-black">Secrets</h1>
-                <Button
-                    variant="primary"
-                    onPress={() => {
-                        setFormError(null);
-                        setShowForm((v) => !v);
-                    }}
-                >
-                    {showForm ? 'Cancel' : 'Add secret'}
-                </Button>
+                {canWrite ? (
+                    <Button
+                        variant="primary"
+                        onPress={() => {
+                            setFormError(null);
+                            setShowForm((v) => !v);
+                        }}
+                    >
+                        {showForm ? 'Cancel' : 'Add secret'}
+                    </Button>
+                ) : null}
             </div>
 
             {deleteError && (
@@ -212,15 +218,17 @@ export function SecretsList() {
                                             {new Date(secret.updatedAt).toLocaleDateString()}
                                         </td>
                                         <td className="px-4 py-3">
-                                            <Button
-                                                variant="outline"
-                                                size="sm"
-                                                isLoading={deletingId === secret.key}
-                                                isDisabled={deletingId !== null}
-                                                onPress={() => void handleDelete(secret.key)}
-                                            >
-                                                Delete
-                                            </Button>
+                                            {canDelete ? (
+                                                <Button
+                                                    variant="outline"
+                                                    size="sm"
+                                                    isLoading={deletingId === secret.key}
+                                                    isDisabled={deletingId !== null}
+                                                    onPress={() => void handleDelete(secret.key)}
+                                                >
+                                                    Delete
+                                                </Button>
+                                            ) : null}
                                         </td>
                                     </tr>
                                 ))}

@@ -5,6 +5,7 @@ import { apiClient } from '#/lib/api/core/client';
 import { getApiErrorMessage } from '#/lib/api/core/errors';
 import type { WorkflowVersion } from '#/lib/api/types/contracts';
 import { ThemedAlert } from '#/features/auth/ui/themed-alert';
+import { usePermissions } from '#/features/auth/model/use-permissions';
 import { useWorkflow } from '../model/use-workflow';
 
 function versionTone(status: string) {
@@ -15,6 +16,10 @@ function versionTone(status: string) {
 export function WorkflowDetail({ workflowId }: { workflowId: string }) {
     const navigate = useNavigate();
     const { workflow, versions, loading, error, refetch } = useWorkflow(workflowId);
+    const { has } = usePermissions();
+    const canCreateVersion = has('workflows:create');
+    const canTrigger = has('workflows:trigger');
+    const canPublish = has('workflows:publish');
 
     const [actionError, setActionError] = useState<string | null>(null);
     const [triggeredRunId, setTriggeredRunId] = useState<string | null>(null);
@@ -121,20 +126,24 @@ export function WorkflowDetail({ workflowId }: { workflowId: string }) {
                     </Card.Description>
                 </Card.Header>
                 <Card.Content className="mt-5 flex flex-wrap gap-3 p-0">
-                    <Button
-                        variant="primary"
-                        onPress={() =>
-                            void navigate({
-                                to: '/workflows/$workflowId/versions/new',
-                                params: { workflowId },
-                            })
-                        }
-                    >
-                        Create version
-                    </Button>
-                    <Button variant="primary" onPress={() => void triggerLatest()} isDisabled={triggering}>
-                        {triggering ? 'Triggering...' : 'Trigger workflow'}
-                    </Button>
+                    {canCreateVersion ? (
+                        <Button
+                            variant="primary"
+                            onPress={() =>
+                                void navigate({
+                                    to: '/workflows/$workflowId/versions/new',
+                                    params: { workflowId },
+                                })
+                            }
+                        >
+                            Create version
+                        </Button>
+                    ) : null}
+                    {canTrigger ? (
+                        <Button variant="primary" onPress={() => void triggerLatest()} isDisabled={triggering}>
+                            {triggering ? 'Triggering...' : 'Trigger workflow'}
+                        </Button>
+                    ) : null}
                     <Button
                         variant="outline"
                         onPress={() =>
@@ -146,9 +155,11 @@ export function WorkflowDetail({ workflowId }: { workflowId: string }) {
                     >
                         View runs
                     </Button>
-                    <Button variant="outline" onPress={() => void publishLatestDraft()} isDisabled={!latestDraft || publishing}>
-                        {publishing ? 'Publishing...' : 'Publish latest draft'}
-                    </Button>
+                    {canPublish ? (
+                        <Button variant="outline" onPress={() => void publishLatestDraft()} isDisabled={!latestDraft || publishing}>
+                            {publishing ? 'Publishing...' : 'Publish latest draft'}
+                        </Button>
+                    ) : null}
                     <Button variant="outline" onPress={() => void navigate({ to: '/workflows' })}>
                         Back to list
                     </Button>
@@ -195,7 +206,7 @@ export function WorkflowDetail({ workflowId }: { workflowId: string }) {
                                             >
                                                 {version.status}
                                             </span>
-                                            {version.status === 'draft' ? (
+                                            {version.status === 'draft' && canPublish ? (
                                                 <Button
                                                     variant="outline"
                                                     isLoading={publishingVersionId === version.id}

@@ -4,7 +4,8 @@ import { useNavigate } from '@tanstack/react-router';
 import { apiClient } from '#/lib/api/core/client';
 import type { RunStatus } from '#/lib/api/types/contracts';
 import { ThemedAlert } from '#/features/auth/ui/themed-alert';
-import { useWorkflowRuns } from '../model/use-workflow-runs';
+import { usePermissions } from '#/features/auth/model/use-permissions';
+import { ACTIVE_STATUSES, useWorkflowRuns } from '../model/use-workflow-runs';
 
 function runStatusTone(status: RunStatus) {
     switch (status) {
@@ -41,6 +42,8 @@ function shortId(id: string) {
 export function RunList({ workflowId }: { workflowId: string }) {
     const navigate = useNavigate();
     const { runs, loading, loadingMore, error, hasMore, refetch, loadMore } = useWorkflowRuns(workflowId);
+    const { has } = usePermissions();
+    const canCancel = has('workflows:cancel');
     const [cancelError, setCancelError] = useState<string | null>(null);
     const [cancellingId, setCancellingId] = useState<string | null>(null);
 
@@ -141,7 +144,7 @@ export function RunList({ workflowId }: { workflowId: string }) {
                                             className="px-4 py-3"
                                             onClick={(e) => e.stopPropagation()}
                                         >
-                                            {run.status === 'running' || run.status === 'pending' ? (
+                                            {canCancel && ACTIVE_STATUSES.has(run.status) ? (
                                                 <Button
                                                     variant="outline"
                                                     size="sm"

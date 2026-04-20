@@ -23,6 +23,12 @@ export interface TenantContext {
     externalOrgId: string;
     name: string;
     role: string;
+    /**
+     * Permission grants the server has resolved for the current user in the
+     * active tenant. May contain wildcards (`*` or `resource:*`). UI gating
+     * should use the `usePermissions()` hook which understands wildcards.
+     */
+    permissions: string[];
 }
 
 export interface LoginInput {

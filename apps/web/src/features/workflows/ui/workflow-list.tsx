@@ -3,6 +3,8 @@ import { Button, Card, Input, Label, TextField } from '@heroui/react';
 import { useNavigate } from '@tanstack/react-router';
 import { apiClient } from '#/lib/api/core/client';
 import { ThemedAlert } from '#/features/auth/ui/themed-alert';
+import { RequirePermission } from '#/features/auth/ui/require-permission';
+import { usePermissions } from '#/features/auth/model/use-permissions';
 import { useWorkflows } from '../model/use-workflows';
 
 function statusTone(status: string) {
@@ -14,6 +16,9 @@ function statusTone(status: string) {
 export function WorkflowList() {
     const navigate = useNavigate();
     const { workflows, loading, loadingMore, error, hasMore, refetch, loadMore } = useWorkflows();
+    const { has } = usePermissions();
+    const canCreate = has('workflows:create');
+    const canDelete = has('workflows:delete');
 
     const [name, setName] = useState('');
     const [description, setDescription] = useState('');
@@ -70,43 +75,45 @@ export function WorkflowList() {
                     </Card.Description>
                 </Card.Header>
                 <Card.Content className="mt-5 space-y-4 p-0">
-                    <form
-                        className="grid gap-3 sm:grid-cols-[1fr_1fr_auto]"
-                        onSubmit={(event) => {
-                            event.preventDefault();
-                            void createWorkflow();
-                        }}
-                    >
-                        <TextField isRequired variant="secondary">
-                            <Label className="text-sm font-semibold text-foreground">Name</Label>
-                            <Input
-                                className="h-11 border-border/90 bg-background"
-                                placeholder="Weekly Intake Review"
-                                value={name}
-                                onChange={(event) => {
-                                    setName(event.target.value);
-                                    setActionError(null);
-                                }}
-                            />
-                        </TextField>
-                        <TextField variant="secondary">
-                            <Label className="text-sm font-semibold text-foreground">Description (optional)</Label>
-                            <Input
-                                className="h-11 border-border/90 bg-background"
-                                placeholder="Processes new intake submissions"
-                                value={description}
-                                onChange={(event) => {
-                                    setDescription(event.target.value);
-                                    setActionError(null);
-                                }}
-                            />
-                        </TextField>
-                        <div className="flex items-end">
-                            <Button type="submit" variant="primary" className="h-11 w-full sm:w-auto" isDisabled={submitting}>
-                                {submitting ? 'Creating...' : 'New workflow'}
-                            </Button>
-                        </div>
-                    </form>
+                    <RequirePermission perm="workflows:create">
+                        <form
+                            className="grid gap-3 sm:grid-cols-[1fr_1fr_auto]"
+                            onSubmit={(event) => {
+                                event.preventDefault();
+                                void createWorkflow();
+                            }}
+                        >
+                            <TextField isRequired variant="secondary">
+                                <Label className="text-sm font-semibold text-foreground">Name</Label>
+                                <Input
+                                    className="h-11 border-border/90 bg-background"
+                                    placeholder="Weekly Intake Review"
+                                    value={name}
+                                    onChange={(event) => {
+                                        setName(event.target.value);
+                                        setActionError(null);
+                                    }}
+                                />
+                            </TextField>
+                            <TextField variant="secondary">
+                                <Label className="text-sm font-semibold text-foreground">Description (optional)</Label>
+                                <Input
+                                    className="h-11 border-border/90 bg-background"
+                                    placeholder="Processes new intake submissions"
+                                    value={description}
+                                    onChange={(event) => {
+                                        setDescription(event.target.value);
+                                        setActionError(null);
+                                    }}
+                                />
+                            </TextField>
+                            <div className="flex items-end">
+                                <Button type="submit" variant="primary" className="h-11 w-full sm:w-auto" isDisabled={submitting || !canCreate}>
+                                    {submitting ? 'Creating...' : 'New workflow'}
+                                </Button>
+                            </div>
+                        </form>
+                    </RequirePermission>
 
                     {actionError ? <ThemedAlert status="danger" title="Action failed" description={actionError} /> : null}
                     {error ? <ThemedAlert status="danger" title="Load failed" description={error} /> : null}
@@ -146,9 +153,11 @@ export function WorkflowList() {
                                             >
                                                 Open
                                             </Button>
-                                            <Button variant="danger" onPress={() => void removeWorkflow(workflow.id)}>
-                                                Delete
-                                            </Button>
+                                            {canDelete ? (
+                                                <Button variant="danger" onPress={() => void removeWorkflow(workflow.id)}>
+                                                    Delete
+                                                </Button>
+                                            ) : null}
                                         </div>
                                     </div>
                                 </li>

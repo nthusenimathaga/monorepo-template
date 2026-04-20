@@ -188,8 +188,8 @@ export class ApiClient {
         return this.secretsApi.upsertSecret(body);
     }
 
-    async deleteSecret(secretId: string): Promise<MessageResponse> {
-        return this.secretsApi.deleteSecret(secretId);
+    async deleteSecret(secretKey: string): Promise<MessageResponse> {
+        return this.secretsApi.deleteSecret(secretKey);
     }
 
     async request<T>(path: string, options?: ApiRequestOptions): Promise<T> {

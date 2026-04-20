@@ -2,12 +2,18 @@ import { ApiError, resolveErrorMessage } from './errors';
 import { AuthApi } from '../auth/auth-api';
 import { WorkflowsApi } from '../workflows/workflows-api';
 import { SecretsApi } from '../secrets/secrets-api';
+import { CollectionsApi } from '../collections/collections-api';
 import { HttpClient, safeJson } from './http';
 import type { TokenStore } from '../session/token-store';
 import { webTokenStore } from '../session/token-store';
 import type {
     ApiRequestOptions,
     AuthUser,
+    Collection,
+    CollectionRecord,
+    CreateCollectionInput,
+    CreateFieldInput,
+    Field,
     ForgotPasswordInput,
     LoginInput,
     MessageResponse,
@@ -15,6 +21,8 @@ import type {
     ResetPasswordInput,
     TenantSecret,
     TenantContext,
+    UpdateCollectionInput,
+    UpdateFieldInput,
     UpsertSecretInput,
     Workflow,
     WorkflowRun,
@@ -29,6 +37,7 @@ export class ApiClient {
     private readonly authApi: AuthApi;
     private readonly workflowsApi: WorkflowsApi;
     private readonly secretsApi: SecretsApi;
+    private readonly collectionsApi: CollectionsApi;
     private readonly tokenStore: TokenStore;
 
     private accessToken: string | null = null;
@@ -43,6 +52,7 @@ export class ApiClient {
         };
         this.workflowsApi = new WorkflowsApi(authorizedHttp);
         this.secretsApi = new SecretsApi(authorizedHttp);
+        this.collectionsApi = new CollectionsApi(authorizedHttp);
         this.tokenStore = tokenStore;
     }
 
@@ -184,8 +194,59 @@ export class ApiClient {
         return this.secretsApi.upsertSecret(body);
     }
 
-    async deleteSecret(secretId: string): Promise<MessageResponse> {
-        return this.secretsApi.deleteSecret(secretId);
+    async deleteSecret(secretKey: string): Promise<MessageResponse> {
+        return this.secretsApi.deleteSecret(secretKey);
+    }
+
+    // Collections
+    async listCollections(opts?: { limit?: number; offset?: number }): Promise<{ collections: Collection[] }> {
+        return this.collectionsApi.listCollections(opts);
+    }
+
+    async getCollection(collectionId: string): Promise<{ collection: Collection; fields: Field[] }> {
+        return this.collectionsApi.getCollection(collectionId);
+    }
+
+    async createCollection(body: CreateCollectionInput): Promise<{ collection: Collection }> {
+        return this.collectionsApi.createCollection(body);
+    }
+
+    async updateCollection(
+        collectionId: string,
+        body: UpdateCollectionInput,
+    ): Promise<{ collection: Collection }> {
+        return this.collectionsApi.updateCollection(collectionId, body);
+    }
+
+    async deleteCollection(collectionId: string): Promise<void> {
+        return this.collectionsApi.deleteCollection(collectionId);
+    }
+
+    async listFields(collectionId: string): Promise<{ fields: Field[] }> {
+        return this.collectionsApi.listFields(collectionId);
+    }
+
+    async createField(collectionId: string, body: CreateFieldInput): Promise<{ field: Field }> {
+        return this.collectionsApi.createField(collectionId, body);
+    }
+
+    async updateField(
+        collectionId: string,
+        fieldId: string,
+        body: UpdateFieldInput,
+    ): Promise<{ field: Field }> {
+        return this.collectionsApi.updateField(collectionId, fieldId, body);
+    }
+
+    async deleteField(collectionId: string, fieldId: string): Promise<void> {
+        return this.collectionsApi.deleteField(collectionId, fieldId);
+    }
+
+    async listCollectionRecords(
+        collectionId: string,
+        opts?: { limit?: number; offset?: number },
+    ): Promise<{ records: CollectionRecord[] }> {
+        return this.collectionsApi.listRecords(collectionId, opts);
     }
 
     async request<T>(path: string, options?: ApiRequestOptions): Promise<T> {

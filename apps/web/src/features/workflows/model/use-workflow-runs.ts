@@ -5,7 +5,7 @@ import type { WorkflowRun, RunStatus } from '#/lib/api/types/contracts';
 const DEFAULT_PAGE_SIZE = 20;
 const DEFAULT_POLL_INTERVAL_MS = 5000;
 
-const ACTIVE_STATUSES: ReadonlySet<RunStatus> = new Set(['pending', 'running']);
+export const ACTIVE_STATUSES: ReadonlySet<RunStatus> = new Set(['pending', 'running']);
 
 type UseWorkflowRunsOptions = {
     /** Page size for server-side pagination. Defaults to 20. */

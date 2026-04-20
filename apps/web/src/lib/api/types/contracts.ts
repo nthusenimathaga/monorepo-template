@@ -23,6 +23,12 @@ export interface TenantContext {
     externalOrgId: string;
     name: string;
     role: string;
+    /**
+     * Permission grants the server has resolved for the current user in the
+     * active tenant. May contain wildcards (`*` or `resource:*`). UI gating
+     * should use the `usePermissions()` hook which understands wildcards.
+     */
+    permissions: string[];
 }
 
 export interface LoginInput {
@@ -148,4 +154,55 @@ export interface UpsertSecretInput {
     key: string;
     value: string;
     description?: string;
+}
+
+// --- Collections / Fields / Records ---
+
+export type FieldType = 'text' | 'number' | 'boolean' | 'datetime' | 'json';
+
+export interface Collection {
+    id: string;
+    name: string;
+    description?: string | null;
+    createdAt: string;
+    updatedAt: string;
+}
+
+export interface Field {
+    id: string;
+    collectionId: string;
+    name: string;
+    type: FieldType;
+    required: boolean;
+    createdAt: string;
+    updatedAt: string;
+}
+
+export interface CollectionRecord {
+    id: string;
+    collectionId: string;
+    values: Record<string, unknown>;
+    createdAt: string;
+    updatedAt: string;
+}
+
+export interface CreateCollectionInput {
+    name: string;
+    description?: string;
+}
+
+export interface UpdateCollectionInput {
+    name?: string;
+    description?: string | null;
+}
+
+export interface CreateFieldInput {
+    name: string;
+    type: FieldType;
+    required?: boolean;
+}
+
+export interface UpdateFieldInput {
+    name?: string;
+    required?: boolean;
 }

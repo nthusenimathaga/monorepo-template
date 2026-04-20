@@ -4,6 +4,8 @@ import { useNavigate } from '@tanstack/react-router';
 import { apiClient } from '#/lib/api/core/client';
 import { getApiErrorMessage } from '#/lib/api/core/errors';
 import { ThemedAlert } from '#/features/auth/ui/themed-alert';
+import { usePermissions } from '#/features/auth/model/use-permissions';
+import { Forbidden } from '#/features/auth/ui/forbidden';
 import { validateDag } from '../lib/dag-validator';
 
 const PLACEHOLDER = JSON.stringify(
@@ -23,11 +25,17 @@ const PLACEHOLDER = JSON.stringify(
 
 export function VersionBuilder({ workflowId }: { workflowId: string }) {
     const navigate = useNavigate();
+    const { has } = usePermissions();
+    const canSave = has('workflows:create');
 
     const [dagText, setDagText] = useState('');
     const [parseError, setParseError] = useState<string | null>(null);
     const [submitError, setSubmitError] = useState<string | null>(null);
     const [submitting, setSubmitting] = useState(false);
+
+    if (!canSave) {
+        return <Forbidden message="You need the workflows:create permission to author new versions." />;
+    }
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();

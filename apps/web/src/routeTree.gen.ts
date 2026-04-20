@@ -13,13 +13,16 @@ import { Route as DashboardRouteImport } from './routes/dashboard'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as WorkflowsIndexRouteImport } from './routes/workflows/index'
 import { Route as SecretsIndexRouteImport } from './routes/secrets/index'
+import { Route as CollectionsIndexRouteImport } from './routes/collections/index'
 import { Route as AuthResetPasswordRouteImport } from './routes/auth/reset-password'
 import { Route as AuthRegisterRouteImport } from './routes/auth/register'
 import { Route as AuthLoginRouteImport } from './routes/auth/login'
 import { Route as AuthForgotPasswordRouteImport } from './routes/auth/forgot-password'
 import { Route as WorkflowsWorkflowIdIndexRouteImport } from './routes/workflows/$workflowId/index'
+import { Route as CollectionsCollectionIdIndexRouteImport } from './routes/collections/$collectionId/index'
 import { Route as WorkflowsWorkflowIdRunsIndexRouteImport } from './routes/workflows/$workflowId/runs/index'
 import { Route as WorkflowsWorkflowIdVersionsNewRouteImport } from './routes/workflows/$workflowId/versions/new'
+import { Route as CollectionsCollectionIdFieldsNewRouteImport } from './routes/collections/$collectionId/fields/new'
 import { Route as WorkflowsWorkflowIdRunsRunIdIndexRouteImport } from './routes/workflows/$workflowId/runs/$runId/index'
 
 const DashboardRoute = DashboardRouteImport.update({
@@ -40,6 +43,11 @@ const WorkflowsIndexRoute = WorkflowsIndexRouteImport.update({
 const SecretsIndexRoute = SecretsIndexRouteImport.update({
   id: '/secrets/',
   path: '/secrets/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CollectionsIndexRoute = CollectionsIndexRouteImport.update({
+  id: '/collections/',
+  path: '/collections/',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AuthResetPasswordRoute = AuthResetPasswordRouteImport.update({
@@ -68,6 +76,12 @@ const WorkflowsWorkflowIdIndexRoute =
     path: '/workflows/$workflowId/',
     getParentRoute: () => rootRouteImport,
   } as any)
+const CollectionsCollectionIdIndexRoute =
+  CollectionsCollectionIdIndexRouteImport.update({
+    id: '/collections/$collectionId/',
+    path: '/collections/$collectionId/',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const WorkflowsWorkflowIdRunsIndexRoute =
   WorkflowsWorkflowIdRunsIndexRouteImport.update({
     id: '/workflows/$workflowId/runs/',
@@ -78,6 +92,12 @@ const WorkflowsWorkflowIdVersionsNewRoute =
   WorkflowsWorkflowIdVersionsNewRouteImport.update({
     id: '/workflows/$workflowId/versions/new',
     path: '/workflows/$workflowId/versions/new',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const CollectionsCollectionIdFieldsNewRoute =
+  CollectionsCollectionIdFieldsNewRouteImport.update({
+    id: '/collections/$collectionId/fields/new',
+    path: '/collections/$collectionId/fields/new',
     getParentRoute: () => rootRouteImport,
   } as any)
 const WorkflowsWorkflowIdRunsRunIdIndexRoute =
@@ -94,9 +114,12 @@ export interface FileRoutesByFullPath {
   '/auth/login': typeof AuthLoginRoute
   '/auth/register': typeof AuthRegisterRoute
   '/auth/reset-password': typeof AuthResetPasswordRoute
+  '/collections/': typeof CollectionsIndexRoute
   '/secrets/': typeof SecretsIndexRoute
   '/workflows/': typeof WorkflowsIndexRoute
+  '/collections/$collectionId/': typeof CollectionsCollectionIdIndexRoute
   '/workflows/$workflowId/': typeof WorkflowsWorkflowIdIndexRoute
+  '/collections/$collectionId/fields/new': typeof CollectionsCollectionIdFieldsNewRoute
   '/workflows/$workflowId/versions/new': typeof WorkflowsWorkflowIdVersionsNewRoute
   '/workflows/$workflowId/runs/': typeof WorkflowsWorkflowIdRunsIndexRoute
   '/workflows/$workflowId/runs/$runId/': typeof WorkflowsWorkflowIdRunsRunIdIndexRoute
@@ -108,9 +131,12 @@ export interface FileRoutesByTo {
   '/auth/login': typeof AuthLoginRoute
   '/auth/register': typeof AuthRegisterRoute
   '/auth/reset-password': typeof AuthResetPasswordRoute
+  '/collections': typeof CollectionsIndexRoute
   '/secrets': typeof SecretsIndexRoute
   '/workflows': typeof WorkflowsIndexRoute
+  '/collections/$collectionId': typeof CollectionsCollectionIdIndexRoute
   '/workflows/$workflowId': typeof WorkflowsWorkflowIdIndexRoute
+  '/collections/$collectionId/fields/new': typeof CollectionsCollectionIdFieldsNewRoute
   '/workflows/$workflowId/versions/new': typeof WorkflowsWorkflowIdVersionsNewRoute
   '/workflows/$workflowId/runs': typeof WorkflowsWorkflowIdRunsIndexRoute
   '/workflows/$workflowId/runs/$runId': typeof WorkflowsWorkflowIdRunsRunIdIndexRoute
@@ -123,9 +149,12 @@ export interface FileRoutesById {
   '/auth/login': typeof AuthLoginRoute
   '/auth/register': typeof AuthRegisterRoute
   '/auth/reset-password': typeof AuthResetPasswordRoute
+  '/collections/': typeof CollectionsIndexRoute
   '/secrets/': typeof SecretsIndexRoute
   '/workflows/': typeof WorkflowsIndexRoute
+  '/collections/$collectionId/': typeof CollectionsCollectionIdIndexRoute
   '/workflows/$workflowId/': typeof WorkflowsWorkflowIdIndexRoute
+  '/collections/$collectionId/fields/new': typeof CollectionsCollectionIdFieldsNewRoute
   '/workflows/$workflowId/versions/new': typeof WorkflowsWorkflowIdVersionsNewRoute
   '/workflows/$workflowId/runs/': typeof WorkflowsWorkflowIdRunsIndexRoute
   '/workflows/$workflowId/runs/$runId/': typeof WorkflowsWorkflowIdRunsRunIdIndexRoute
@@ -139,9 +168,12 @@ export interface FileRouteTypes {
     | '/auth/login'
     | '/auth/register'
     | '/auth/reset-password'
+    | '/collections/'
     | '/secrets/'
     | '/workflows/'
+    | '/collections/$collectionId/'
     | '/workflows/$workflowId/'
+    | '/collections/$collectionId/fields/new'
     | '/workflows/$workflowId/versions/new'
     | '/workflows/$workflowId/runs/'
     | '/workflows/$workflowId/runs/$runId/'
@@ -153,9 +185,12 @@ export interface FileRouteTypes {
     | '/auth/login'
     | '/auth/register'
     | '/auth/reset-password'
+    | '/collections'
     | '/secrets'
     | '/workflows'
+    | '/collections/$collectionId'
     | '/workflows/$workflowId'
+    | '/collections/$collectionId/fields/new'
     | '/workflows/$workflowId/versions/new'
     | '/workflows/$workflowId/runs'
     | '/workflows/$workflowId/runs/$runId'
@@ -167,9 +202,12 @@ export interface FileRouteTypes {
     | '/auth/login'
     | '/auth/register'
     | '/auth/reset-password'
+    | '/collections/'
     | '/secrets/'
     | '/workflows/'
+    | '/collections/$collectionId/'
     | '/workflows/$workflowId/'
+    | '/collections/$collectionId/fields/new'
     | '/workflows/$workflowId/versions/new'
     | '/workflows/$workflowId/runs/'
     | '/workflows/$workflowId/runs/$runId/'
@@ -182,9 +220,12 @@ export interface RootRouteChildren {
   AuthLoginRoute: typeof AuthLoginRoute
   AuthRegisterRoute: typeof AuthRegisterRoute
   AuthResetPasswordRoute: typeof AuthResetPasswordRoute
+  CollectionsIndexRoute: typeof CollectionsIndexRoute
   SecretsIndexRoute: typeof SecretsIndexRoute
   WorkflowsIndexRoute: typeof WorkflowsIndexRoute
+  CollectionsCollectionIdIndexRoute: typeof CollectionsCollectionIdIndexRoute
   WorkflowsWorkflowIdIndexRoute: typeof WorkflowsWorkflowIdIndexRoute
+  CollectionsCollectionIdFieldsNewRoute: typeof CollectionsCollectionIdFieldsNewRoute
   WorkflowsWorkflowIdVersionsNewRoute: typeof WorkflowsWorkflowIdVersionsNewRoute
   WorkflowsWorkflowIdRunsIndexRoute: typeof WorkflowsWorkflowIdRunsIndexRoute
   WorkflowsWorkflowIdRunsRunIdIndexRoute: typeof WorkflowsWorkflowIdRunsRunIdIndexRoute
@@ -218,6 +259,13 @@ declare module '@tanstack/react-router' {
       path: '/secrets'
       fullPath: '/secrets/'
       preLoaderRoute: typeof SecretsIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/collections/': {
+      id: '/collections/'
+      path: '/collections'
+      fullPath: '/collections/'
+      preLoaderRoute: typeof CollectionsIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/auth/reset-password': {
@@ -255,6 +303,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof WorkflowsWorkflowIdIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/collections/$collectionId/': {
+      id: '/collections/$collectionId/'
+      path: '/collections/$collectionId'
+      fullPath: '/collections/$collectionId/'
+      preLoaderRoute: typeof CollectionsCollectionIdIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/workflows/$workflowId/runs/': {
       id: '/workflows/$workflowId/runs/'
       path: '/workflows/$workflowId/runs'
@@ -267,6 +322,13 @@ declare module '@tanstack/react-router' {
       path: '/workflows/$workflowId/versions/new'
       fullPath: '/workflows/$workflowId/versions/new'
       preLoaderRoute: typeof WorkflowsWorkflowIdVersionsNewRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/collections/$collectionId/fields/new': {
+      id: '/collections/$collectionId/fields/new'
+      path: '/collections/$collectionId/fields/new'
+      fullPath: '/collections/$collectionId/fields/new'
+      preLoaderRoute: typeof CollectionsCollectionIdFieldsNewRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/workflows/$workflowId/runs/$runId/': {
@@ -286,9 +348,12 @@ const rootRouteChildren: RootRouteChildren = {
   AuthLoginRoute: AuthLoginRoute,
   AuthRegisterRoute: AuthRegisterRoute,
   AuthResetPasswordRoute: AuthResetPasswordRoute,
+  CollectionsIndexRoute: CollectionsIndexRoute,
   SecretsIndexRoute: SecretsIndexRoute,
   WorkflowsIndexRoute: WorkflowsIndexRoute,
+  CollectionsCollectionIdIndexRoute: CollectionsCollectionIdIndexRoute,
   WorkflowsWorkflowIdIndexRoute: WorkflowsWorkflowIdIndexRoute,
+  CollectionsCollectionIdFieldsNewRoute: CollectionsCollectionIdFieldsNewRoute,
   WorkflowsWorkflowIdVersionsNewRoute: WorkflowsWorkflowIdVersionsNewRoute,
   WorkflowsWorkflowIdRunsIndexRoute: WorkflowsWorkflowIdRunsIndexRoute,
   WorkflowsWorkflowIdRunsRunIdIndexRoute:

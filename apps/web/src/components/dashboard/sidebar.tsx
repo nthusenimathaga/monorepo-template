@@ -3,6 +3,7 @@ import { Link, useLocation } from '@tanstack/react-router';
 import {
     BarChart3,
     CreditCard,
+    Database,
     FileLock2,
     LayoutDashboard,
     LifeBuoy,
@@ -11,17 +12,21 @@ import {
     Users2,
     Workflow,
 } from 'lucide-react';
+import { env } from '#/config/env';
+import { usePermissions } from '#/features/auth/model/use-permissions';
 
 type NavItem = {
     to: string;
     label: string;
     icon: React.ComponentType<{ className?: string; size?: number }>;
+    permission?: string;
 };
 
 const primaryNav: Array<NavItem> = [
     { to: '/dashboard', label: 'Overview', icon: LayoutDashboard },
-    { to: '/workflows', label: 'Workflows', icon: Workflow },
-    { to: '/secrets', label: 'Secrets Vault', icon: FileLock2 },
+    { to: '/workflows', label: 'Workflows', icon: Workflow, permission: 'workflows:read' },
+    { to: '/collections', label: 'Collections', icon: Database, permission: 'collections:read' },
+    { to: '/secrets', label: 'Secrets Vault', icon: FileLock2, permission: 'secrets:read' },
 ];
 
 const workspaceNav: Array<NavItem> = [
@@ -66,6 +71,11 @@ function SidebarSectionLabel({ children }: { children: React.ReactNode }) {
 export function DashboardSidebar() {
     const location = useLocation();
     const pathname = location.pathname;
+    const { has } = usePermissions();
+
+    const visiblePrimaryNav = primaryNav.filter(
+        (item) => !item.permission || has(item.permission),
+    );
 
     const isActive = (to: string) => {
         if (to === '/dashboard') return pathname === '/dashboard';
@@ -95,28 +105,32 @@ export function DashboardSidebar() {
             <nav className="flex flex-1 flex-col gap-6 overflow-hidden px-3 py-5">
                 <div className="flex flex-col gap-1">
                     <SidebarSectionLabel>Platform</SidebarSectionLabel>
-                    {primaryNav.map((item) => (
+                    {visiblePrimaryNav.map((item) => (
                         <SidebarLink key={item.label} item={item} active={isActive(item.to)} />
                     ))}
                 </div>
 
-                <div className="flex flex-col gap-1">
-                    <SidebarSectionLabel>Workspace</SidebarSectionLabel>
-                    {workspaceNav.map((item) => (
-                        <SidebarLink
-                            key={item.label}
-                            item={item}
-                            active={false}
-                        />
-                    ))}
-                </div>
+                {env.enableStubNav ? (
+                    <div className="flex flex-col gap-1">
+                        <SidebarSectionLabel>Workspace</SidebarSectionLabel>
+                        {workspaceNav.map((item) => (
+                            <SidebarLink
+                                key={item.label}
+                                item={item}
+                                active={false}
+                            />
+                        ))}
+                    </div>
+                ) : null}
 
-                <div className="mt-auto flex flex-col gap-1">
-                    <Separator className="mb-3" />
-                    {bottomNav.map((item) => (
-                        <SidebarLink key={item.label} item={item} active={false} />
-                    ))}
-                </div>
+                {env.enableStubNav ? (
+                    <div className="mt-auto flex flex-col gap-1">
+                        <Separator className="mb-3" />
+                        {bottomNav.map((item) => (
+                            <SidebarLink key={item.label} item={item} active={false} />
+                        ))}
+                    </div>
+                ) : null}
             </nav>
 
             {/* Upgrade / Tenant card */}
