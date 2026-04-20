@@ -298,8 +298,17 @@ export async function cleanupTenant(tenantId: string): Promise<void> {
             const db = await getTenantDbForTest(tenantId);
             await db.delete(tenantSchema.workflowStepRuns);
             await db.delete(tenantSchema.workflowRuns);
+            await db.delete(tenantSchema.webhookDeliveries);
+            await db.delete(tenantSchema.workflowTriggers);
             await db.delete(tenantSchema.workflowVersions);
             await db.delete(tenantSchema.workflows);
+            await db.delete(tenantSchema.outboxEvents);
+            await db.delete(tenantSchema.communicationLogs);
+            await db.delete(tenantSchema.recordRelations);
+            await db.delete(tenantSchema.recordValues);
+            await db.delete(tenantSchema.records);
+            await db.delete(tenantSchema.fields);
+            await db.delete(tenantSchema.collections);
         } catch (err) {
             logger.warn({ err, tenantId }, 'Failed to clear tenant data during cleanup (continuing)');
         }

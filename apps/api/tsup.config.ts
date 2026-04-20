@@ -7,6 +7,8 @@ export default defineConfig({
     'workers/schema-migrate.worker': 'src/workers/schema-migrate.worker.ts',
     'workers/email.worker': 'src/workers/email.worker.ts',
     'workers/sms.worker': 'src/workers/sms.worker.ts',
+    'workers/outbox-publisher.worker': 'src/workers/outbox-publisher.worker.ts',
+    'workers/trigger-dispatcher.worker': 'src/workers/trigger-dispatcher.worker.ts',
   },
   format: ['esm'],
   target: 'node18',

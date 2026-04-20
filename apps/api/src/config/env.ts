@@ -69,6 +69,37 @@ export const env = {
     region: process.env['AWS_REGION'] || 'us-east-1',
     workflowQueueUrl: process.env['SQS_WORKFLOW_QUEUE_URL'] || '',
     workflowDlqUrl: process.env['SQS_WORKFLOW_DLQ_URL'] || '',
+    triggerQueueUrl: process.env['SQS_WORKFLOW_TRIGGER_QUEUE_URL'] || '',
+    triggerDlqUrl: process.env['SQS_WORKFLOW_TRIGGER_DLQ_URL'] || '',
+  },
+
+  outboxPublisher: {
+    // Poll interval for the outbox publisher worker (ms).
+    pollIntervalMs: parseInt(process.env['OUTBOX_POLL_INTERVAL_MS'] || '1000', 10),
+    // Max rows claimed per poll per tenant.
+    batchSize: parseInt(process.env['OUTBOX_BATCH_SIZE'] || '50', 10),
+    // Max attempts before a row is parked in `failed`.
+    maxAttempts: parseInt(process.env['OUTBOX_MAX_ATTEMPTS'] || '5', 10),
+  },
+
+  triggerDispatcher: {
+    // Long-poll wait for the trigger queue (seconds). Capped at 20 by SQS.
+    waitTimeSeconds: parseInt(process.env['TRIGGER_DISPATCHER_WAIT_SECONDS'] || '10', 10),
+    // Max messages to pull per receive. Capped at 10 by SQS.
+    batchSize: parseInt(process.env['TRIGGER_DISPATCHER_BATCH_SIZE'] || '10', 10),
+    // Idle pause between empty polls (ms).
+    idleIntervalMs: parseInt(process.env['TRIGGER_DISPATCHER_IDLE_INTERVAL_MS'] || '500', 10),
+  },
+
+  scheduler: {
+    // AWS region for the EventBridge scheduler.
+    region: process.env['SCHEDULER_REGION'] || process.env['AWS_REGION'] || 'us-east-1',
+    // Schedule group name for tenant workflow schedules.
+    groupName: process.env['SCHEDULER_GROUP_NAME'] || 'default',
+    // IAM role ARN assumed by the scheduler when delivering to the target.
+    roleArn: process.env['SCHEDULER_ROLE_ARN'] || '',
+    // When false, all scheduler calls are no-ops (logs a warning).
+    enabled: process.env['SCHEDULER_ENABLED'] === 'true',
   },
 
   observability: {

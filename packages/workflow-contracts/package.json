@@ -1,0 +1,30 @@
+{
+    "name": "@neon-monorepo/workflow-contracts",
+    "version": "0.0.0",
+    "private": true,
+    "type": "module",
+    "exports": {
+        ".": "./dist/index.js",
+        "./schemas": "./dist/schemas.js",
+        "./types": "./dist/types.js"
+    },
+    "files": [
+        "dist"
+    ],
+    "scripts": {
+        "build": "tsup",
+        "clean": "rm -rf dist .turbo",
+        "check-types": "tsc --noEmit",
+        "test": "tsx --test \"src/**/*.test.ts\""
+    },
+    "dependencies": {
+        "zod": "^4.3.6"
+    },
+    "devDependencies": {
+        "@neon-monorepo/typescript-config": "workspace:*",
+        "@types/node": "^22.10.2",
+        "tsup": "^8.3.5",
+        "tsx": "^4.19.2",
+        "typescript": "^5.7.2"
+    }
+}

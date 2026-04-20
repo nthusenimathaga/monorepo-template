@@ -5,9 +5,14 @@
  * so that obviously malformed DAGs can be caught at save time rather than
  * failing at execution. The authoritative validation still happens server-side
  * in the worker; this exists to improve UX and reduce round-trips.
+ *
+ * Step type list is imported from the shared contracts package to keep
+ * the web validator in lockstep with API + worker.
  */
 
-const ALLOWED_STEP_TYPES = new Set(['delay', 'condition', 'ai_agent', 'trigger']);
+import { STEP_TYPES } from '@neon-monorepo/workflow-contracts';
+
+const ALLOWED_STEP_TYPES = new Set<string>(STEP_TYPES);
 
 export type DagValidationResult =
     | { ok: true }

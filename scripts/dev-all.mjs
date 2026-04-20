@@ -18,6 +18,8 @@ const services = [
     { name: 'worker-email', command: 'pnpm dev:worker:email' },
     { name: 'worker-sms', command: 'pnpm dev:worker:sms' },
     { name: 'worker-execute', command: 'pnpm dev:worker:execute' },
+    { name: 'worker-outbox', command: 'pnpm dev:worker:outbox' },
+    { name: 'worker-trigger-dispatcher', command: 'pnpm dev:worker:trigger-dispatcher' },
     { name: 'web', command: 'pnpm dev:web' },
     { name: 'mobile', command: 'pnpm dev:mobile' },
 ];

@@ -14,6 +14,9 @@ import { authMiddleware } from './middleware/auth.middleware.js';
 import { tenantMiddleware } from './middleware/tenant.middleware.js';
 import { workflowsRouter } from './routes/workflows.js';
 import { secretsRouter } from './routes/secrets.js';
+import { collectionsRouter } from './routes/collections.js';
+import { workflowTriggersRouter } from './routes/workflow-triggers.js';
+import { webhooksRouter } from './routes/webhooks.js';
 import type { Request, Response, NextFunction } from 'express';
 import crypto from 'node:crypto';
 
@@ -92,6 +95,11 @@ export function createApp(): express.Express {
   // Tenant management routes (auth required; individual routes add tenantMiddleware where needed)
   app.use('/tenants', apiLimiter, authMiddleware, tenantsRouter);
 
+  // Public webhook endpoint — Phase 5. Mounted before `/api` so it bypasses
+  // auth/tenant middleware. Authorisation is per-request via path lookup +
+  // HMAC signature + idempotency key (see `routes/webhooks.ts`).
+  app.use('/webhooks', webhooksRouter);
+
   // Tenant-scoped API routes (requires active tenant).
   // Middleware is applied once at `/api` so each request passes through the
   // rate limiter, auth, and tenant lookup a single time. Specific routers
@@ -99,6 +107,8 @@ export function createApp(): express.Express {
   app.use('/api', apiLimiter, authMiddleware, tenantMiddleware);
   app.use('/api/workflows', workflowsRouter);
   app.use('/api/secrets', secretsRouter);
+  app.use('/api/collections', collectionsRouter);
+  app.use('/api/workflow-triggers', workflowTriggersRouter);
 
   // 404 handler
   app.use((req: Request, res: Response) => {

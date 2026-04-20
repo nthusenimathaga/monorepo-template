@@ -1,7 +1,7 @@
 import { and, eq } from 'drizzle-orm';
 import { controlSchema } from '@neon-monorepo/db';
 import type { createControlDb } from '@neon-monorepo/db';
-import { encrypt } from '../../utils/encryption.js';
+import { encrypt, decrypt } from '../../utils/encryption.js';
 
 type ControlDb = ReturnType<typeof createControlDb>;
 
@@ -128,4 +128,41 @@ export async function deleteTenantSecret(
         )
         .returning({ id: controlSchema.tenantSecrets.id });
     return deleted.length > 0;
+}
+
+/**
+ * Resolve a tenant secret by key and return the decrypted plaintext value.
+ * Returns `null` when no secret matches. Used by the public webhook
+ * endpoint to validate HMAC signatures (see `routes/webhooks.ts`).
+ * Callers MUST NOT log the return value.
+ */
+export async function resolveTenantSecret(
+    controlDb: ControlDb,
+    tenantId: string,
+    key: string,
+): Promise<string | null> {
+    if (!tenantId || !key) return null;
+    if (!SECRET_KEY_PATTERN.test(key)) return null;
+
+    const [row] = await controlDb
+        .select({
+            encryptedValue: controlSchema.tenantSecrets.encryptedValue,
+            valueIv: controlSchema.tenantSecrets.valueIv,
+            valueTag: controlSchema.tenantSecrets.valueTag,
+        })
+        .from(controlSchema.tenantSecrets)
+        .where(
+            and(
+                eq(controlSchema.tenantSecrets.tenantId, tenantId),
+                eq(controlSchema.tenantSecrets.key, key),
+            ),
+        )
+        .limit(1);
+    if (!row) return null;
+
+    try {
+        return decrypt(row.encryptedValue, row.valueIv, row.valueTag);
+    } catch {
+        return null;
+    }
 }

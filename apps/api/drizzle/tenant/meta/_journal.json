@@ -36,6 +36,34 @@
       "when": 1775562600000,
       "tag": "0004_fair_queue_step_claims",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1776403200000,
+      "tag": "0005_dynamic_data_model",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1777008000000,
+      "tag": "0006_outbox_events",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1777612800000,
+      "tag": "0007_communication_logs",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1778217600000,
+      "tag": "0008_workflow_triggers",
+      "breakpoints": true
     }
   ]
 }

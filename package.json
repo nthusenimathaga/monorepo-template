@@ -21,6 +21,8 @@
     "dev:worker:email": "pnpm --filter @neon-monorepo/api worker:email",
     "dev:worker:sms": "pnpm --filter @neon-monorepo/api worker:sms",
     "dev:worker:execute": "pnpm --filter @neon-monorepo/worker dev",
+    "dev:worker:outbox": "pnpm --filter @neon-monorepo/api worker:outbox",
+    "dev:worker:trigger-dispatcher": "pnpm --filter @neon-monorepo/api worker:trigger-dispatcher",
     "workers:start": "bash scripts/workers-start.sh",
     "workers:stop": "bash scripts/workers-stop.sh",
     "workers:health": "bash scripts/workers-health.sh",

@@ -72,6 +72,10 @@ export interface MessageResponse {
 
 // --- Workflow types ---
 
+import type { StepType, TriggerType } from '@neon-monorepo/workflow-contracts';
+
+export type { StepType, TriggerType };
+
 export type WorkflowStatus = 'draft' | 'active' | 'archived';
 export type WorkflowVersionStatus = 'draft' | 'published';
 export type RunStatus = 'pending' | 'running' | 'completed' | 'failed' | 'cancelled';
@@ -102,7 +106,7 @@ export interface WorkflowRun {
     versionId: string;
     status: RunStatus;
     triggeredBy?: string;
-    triggerType: string;
+    triggerType: TriggerType;
     payload?: unknown;
     output?: unknown;
     startedAt?: string;
@@ -114,7 +118,7 @@ export interface WorkflowRunStep {
     id: string;
     runId: string;
     stepId: string;
-    stepType: string;
+    stepType: StepType;
     status: RunStatus;
     input?: unknown;
     output?: unknown;

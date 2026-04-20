@@ -18,7 +18,9 @@
     "dependencies": {
         "@aws-sdk/client-sqs": "^3.600.0",
         "@neon-monorepo/db": "workspace:*",
+        "@neon-monorepo/messaging": "workspace:*",
         "@neon-monorepo/sqs": "workspace:*",
+        "@neon-monorepo/workflow-contracts": "workspace:*",
         "@sentry/node": "^8.47.0",
         "@honeycombio/opentelemetry-node": "^0.7.2",
         "@opentelemetry/api": "1.8.0",

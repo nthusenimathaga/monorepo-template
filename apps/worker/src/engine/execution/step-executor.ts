@@ -14,6 +14,7 @@ import { executeToolCall, type ToolExecutionResult } from '../tools/tool-executo
 import type { ToolExecutionRuntime } from '../tools/tool-registry.js';
 import { incrementAgentRun, incrementAgentToolCall, incrementAgentOutboundCall, tryAcquireConcurrentAgentSlot, releaseConcurrentAgentSlot } from './agent-quota.js';
 import { isAIAgentKillSwitchActive, isTenantInRollout } from './rollout.js';
+import { executeSendMessageStep } from './send-message.js';
 
 const tracer = trace.getTracer('neon-monorepo-worker.ai-agent');
 
@@ -122,6 +123,10 @@ export async function executeStep(
 
             case 'ai_agent':
                 result = await executeAIAgentStep(step, context, runtime);
+                break;
+
+            case 'send_message':
+                result = await executeSendMessageStep(step, context, runtime);
                 break;
 
             default:

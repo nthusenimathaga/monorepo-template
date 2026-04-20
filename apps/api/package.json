@@ -26,13 +26,18 @@
     "worker:email": "tsx src/workers/email.worker.ts",
     "worker:email:prod": "node dist/workers/email.worker.js",
     "worker:sms": "tsx src/workers/sms.worker.ts",
-    "worker:sms:prod": "node dist/workers/sms.worker.js"
+    "worker:sms:prod": "node dist/workers/sms.worker.js",
+    "worker:outbox": "tsx src/workers/outbox-publisher.worker.ts",
+    "worker:outbox:prod": "node dist/workers/outbox-publisher.worker.js",
+    "worker:trigger-dispatcher": "tsx src/workers/trigger-dispatcher.worker.ts",
+    "worker:trigger-dispatcher:prod": "node dist/workers/trigger-dispatcher.worker.js"
   },
   "dependencies": {
     "@neondatabase/api-client": "^1.10.0",
     "@neondatabase/serverless": "^0.10.4",
     "@neon-monorepo/db": "workspace:*",
     "@neon-monorepo/sqs": "workspace:*",
+    "@neon-monorepo/workflow-contracts": "workspace:*",
     "@sentry/node": "^8.47.0",
     "@honeycombio/opentelemetry-node": "^0.7.2",
     "@opentelemetry/api": "1.8.0",
