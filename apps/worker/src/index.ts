@@ -13,7 +13,7 @@ import { sendWorkflowStepMessagesBatch } from '@neon-monorepo/sqs';
 import { and, eq } from 'drizzle-orm';
 import { logger } from './config/logger.js';
 import { env, validateEnv } from './config/env.js';
-import { getQuotaRedis, closeQuotaRedis } from './config/quota-redis.js';
+import { waitForQuotaRedisReady, closeQuotaRedis } from './config/quota-redis.js';
 import { startWorkerHealthServer, stopWorkerHealthServer } from './config/health-server.js';
 import { pollWorkflowMessages, pollDlqMessages, deleteDlqMessage, getDecryptedTenantConnString } from './sqs/consumer.js';
 import { TenantConcurrencyLimiter } from './utils/tenant-concurrency.js';
@@ -49,9 +49,12 @@ async function main() {
     // pay a cold-start penalty. A failure here is non-fatal: the quota guard
     // falls back to in-memory counting when Redis is unreachable.
     try {
-        const quotaRedis = getQuotaRedis();
-        await quotaRedis.ping();
-        logger.info('Quota Redis ping succeeded');
+        const ready = await waitForQuotaRedisReady(2500);
+        if (ready) {
+            logger.info('Quota Redis ready at startup');
+        } else {
+            logger.warn('Quota Redis unavailable at startup — quotas will use in-memory fallback');
+        }
     } catch (err) {
         logger.warn({ err }, 'Quota Redis unavailable at startup — quotas will use in-memory fallback');
     }

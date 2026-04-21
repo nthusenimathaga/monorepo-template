@@ -20,7 +20,7 @@
 import crypto from 'node:crypto';
 import { Router } from 'express';
 import type { Router as RouterType, Request, Response } from 'express';
-import { eq } from 'drizzle-orm';
+import { eq, and } from 'drizzle-orm';
 import { rateLimit } from 'express-rate-limit';
 import { controlDb } from '../db/control/client.js';
 import { tenants as tenantsTable, tenantProjects as tenantProjectsTable } from '../db/control/schema.js';
@@ -129,61 +129,77 @@ export function createWebhooksRouter(): RouterType {
                 ? idempotencyHeader.slice(0, 200)
                 : crypto.createHash('sha256').update(canonicalJson(req.body)).digest('hex');
 
-        // Transaction: insert delivery + outbox event atomically.
-        try {
-            const result = await tenantDb.transaction(async (tx) => {
-                const [outbox] = await tx
-                    .insert(tenantSchema.outboxEvents)
-                    .values({
-                        tenantId: tenant.id,
-                        aggregateType: 'workflow_trigger',
-                        aggregateId: trigger.id,
-                        eventType: 'workflow.trigger',
-                        payload: {
-                            kind: 'webhook',
-                            triggerId: trigger.id,
-                            workflowId: trigger.workflowId,
-                            body: req.body,
-                            headers: filterHeaders(req.headers),
-                        },
-                    })
-                    .returning();
+        // Idempotency check: if we've already processed this delivery, return 200.
+        const existingDelivery = await tenantDb
+            .select()
+            .from(tenantSchema.webhookDeliveries)
+            .where(
+                and(
+                    eq(tenantSchema.webhookDeliveries.triggerId, trigger.id),
+                    eq(tenantSchema.webhookDeliveries.idempotencyKey, idempotencyKey),
+                ),
+            )
+            .limit(1);
 
-                try {
-                    await tx.insert(tenantSchema.webhookDeliveries).values({
+        if (existingDelivery.length > 0) {
+            return res.status(200).json({
+                accepted: true,
+                duplicate: true,
+                triggerId: trigger.id,
+                idempotencyKey,
+                outboxEventId: existingDelivery[0].outboxEventId,
+            });
+        }
+
+        // No transaction support in neon-http; insert sequentially without atomicity guarantee.
+        // The outbox consumer is designed to handle duplicate events gracefully.
+        try {
+            // 1. Insert outbox event
+            const [outbox] = await tenantDb
+                .insert(tenantSchema.outboxEvents)
+                .values({
+                    aggregateType: 'workflow_trigger',
+                    aggregateId: trigger.id,
+                    eventType: 'workflow.trigger',
+                    payloadJson: {
+                        kind: 'webhook',
+                        triggerId: trigger.id,
+                        workflowId: trigger.workflowId,
+                        body: req.body,
+                        headers: filterHeaders(req.headers),
+                    },
+                })
+                .returning();
+
+            // 2. Insert webhook delivery record
+            try {
+                await tenantDb.insert(tenantSchema.webhookDeliveries).values({
+                    triggerId: trigger.id,
+                    idempotencyKey,
+                    outboxEventId: outbox?.id ?? null,
+                });
+            } catch (err) {
+                if (isUniqueViolation(err)) {
+                    // Race condition: another request inserted this delivery.
+                    // Return 200 (idempotent) since the delivery is now recorded.
+                    return res.status(200).json({
+                        accepted: true,
+                        duplicate: true,
                         triggerId: trigger.id,
                         idempotencyKey,
-                        outboxEventId: outbox?.id ?? null,
+                        outboxEventId: outbox?.id,
                     });
-                } catch (err) {
-                    if (isUniqueViolation(err)) {
-                        // Roll back the outbox row by rethrowing; the tx
-                        // abort ensures we don't fire twice.
-                        const dup = new Error('DUPLICATE_DELIVERY');
-                        (dup as unknown as { code: string }).code = 'DUPLICATE_DELIVERY';
-                        throw dup;
-                    }
-                    throw err;
                 }
-
-                return { outboxEventId: outbox?.id };
-            });
+                throw err;
+            }
 
             return res.status(202).json({
                 accepted: true,
                 triggerId: trigger.id,
-                outboxEventId: result.outboxEventId,
+                outboxEventId: outbox?.id,
                 idempotencyKey,
             });
         } catch (err) {
-            if ((err as { code?: string } | null)?.code === 'DUPLICATE_DELIVERY') {
-                return res.status(200).json({
-                    accepted: true,
-                    duplicate: true,
-                    triggerId: trigger.id,
-                    idempotencyKey,
-                });
-            }
             logger.error(
                 { err, tenantId: tenant.id, triggerId: trigger.id },
                 'Webhook delivery failed',

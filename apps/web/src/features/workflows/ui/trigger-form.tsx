@@ -1,0 +1,399 @@
+import { useEffect, useMemo, useState } from 'react';
+import { Button, Card, Input, Label, TextField } from '@heroui/react';
+import { useNavigate } from '@tanstack/react-router';
+import { apiClient } from '#/lib/api/core/client';
+import { ApiError, getApiErrorMessage } from '#/lib/api/core/errors';
+import { env } from '#/config/env';
+import { ThemedAlert } from '#/features/auth/ui/themed-alert';
+import type { Collection, Field } from '#/lib/api/types/contracts';
+import {
+    CREATABLE_TRIGGER_TYPES,
+    TRIGGER_TYPE_LABELS,
+    buildWebhookUrl,
+    initialTriggerFormState,
+    serializeTriggerForm,
+    type CreatableTriggerType,
+    type TriggerFormState,
+} from '../lib/trigger-form';
+import { RuleBuilder } from './rule-builder';
+
+interface TriggerFormProps {
+    workflowId: string;
+}
+
+export function TriggerForm({ workflowId }: TriggerFormProps) {
+    const navigate = useNavigate();
+    const [state, setState] = useState<TriggerFormState>(initialTriggerFormState('cron'));
+    const [submitting, setSubmitting] = useState(false);
+    const [formError, setFormError] = useState<string | null>(null);
+
+    const [collections, setCollections] = useState<Collection[]>([]);
+    const [collectionsLoading, setCollectionsLoading] = useState(false);
+    const [collectionsError, setCollectionsError] = useState<string | null>(null);
+
+    const [fields, setFields] = useState<Field[]>([]);
+    const [fieldsLoading, setFieldsLoading] = useState(false);
+
+    const needsCollections =
+        state.triggerType === 'record_created' || state.triggerType === 'record_updated';
+
+    useEffect(() => {
+        if (!needsCollections) return;
+        let cancelled = false;
+        setCollectionsLoading(true);
+        setCollectionsError(null);
+        apiClient
+            .listCollections()
+            .then((result) => {
+                if (cancelled) return;
+                setCollections(result.collections);
+            })
+            .catch(() => {
+                if (cancelled) return;
+                setCollectionsError('Unable to load collections.');
+            })
+            .finally(() => {
+                if (!cancelled) setCollectionsLoading(false);
+            });
+        return () => {
+            cancelled = true;
+        };
+    }, [needsCollections]);
+
+    useEffect(() => {
+        if (!needsCollections || !state.collectionId) {
+            setFields([]);
+            return;
+        }
+        let cancelled = false;
+        setFieldsLoading(true);
+        apiClient
+            .listFields(state.collectionId)
+            .then((result) => {
+                if (cancelled) return;
+                setFields(result.fields);
+            })
+            .catch(() => {
+                if (!cancelled) setFields([]);
+            })
+            .finally(() => {
+                if (!cancelled) setFieldsLoading(false);
+            });
+        return () => {
+            cancelled = true;
+        };
+    }, [needsCollections, state.collectionId]);
+
+    const webhookPreview = useMemo(
+        () => buildWebhookUrl(env.apiBaseUrl, state.webhookPath.trim() || null),
+        [state.webhookPath],
+    );
+
+    const handleTypeChange = (next: CreatableTriggerType) => {
+        setState({ ...initialTriggerFormState(next) });
+        setFormError(null);
+    };
+
+    const handleSubmit = async (event: React.FormEvent) => {
+        event.preventDefault();
+        const result = serializeTriggerForm(workflowId, state);
+        if (!result.ok) {
+            setFormError(result.error);
+            return;
+        }
+        setSubmitting(true);
+        setFormError(null);
+        try {
+            await apiClient.createWorkflowTrigger(result.payload);
+            void navigate({
+                to: '/workflows/$workflowId',
+                params: { workflowId },
+            });
+        } catch (err) {
+            if (err instanceof ApiError && err.code === 'DUPLICATE_WEBHOOK_PATH') {
+                setFormError('That webhook path is already in use. Please pick another.');
+            } else if (err instanceof ApiError && err.code === 'COLLECTION_NOT_FOUND') {
+                setFormError('The selected collection no longer exists.');
+            } else {
+                setFormError(getApiErrorMessage(err) ?? 'Unable to create trigger right now.');
+            }
+        } finally {
+            setSubmitting(false);
+        }
+    };
+
+    return (
+        <div className="mx-auto flex w-full max-w-3xl flex-col gap-6">
+            <Card className="border border-border/80 bg-surface p-5 sm:p-6">
+                <Card.Header className="flex flex-col items-start gap-2 p-0">
+                    <Card.Title className="font-display text-3xl font-extrabold text-black">
+                        New trigger
+                    </Card.Title>
+                    <Card.Description className="text-sm text-muted">
+                        Triggers tell the workflow engine when to start a run — on a schedule,
+                        when an external system calls in, or when a record changes.
+                    </Card.Description>
+                </Card.Header>
+                <Card.Content className="mt-5 p-0">
+                    <form onSubmit={handleSubmit} className="flex flex-col gap-5">
+                        <div className="flex flex-col gap-1.5">
+                            <label
+                                htmlFor="trigger-type"
+                                className="text-sm font-semibold text-foreground"
+                            >
+                                Trigger type
+                            </label>
+                            <select
+                                id="trigger-type"
+                                className="h-11 rounded-lg border border-border/90 bg-background px-3 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary/40"
+                                value={state.triggerType}
+                                onChange={(e) =>
+                                    handleTypeChange(e.target.value as CreatableTriggerType)
+                                }
+                            >
+                                {CREATABLE_TRIGGER_TYPES.map((type) => (
+                                    <option key={type} value={type}>
+                                        {TRIGGER_TYPE_LABELS[type]}
+                                    </option>
+                                ))}
+                            </select>
+                        </div>
+
+                        <label className="flex items-center gap-2 text-sm text-foreground">
+                            <input
+                                type="checkbox"
+                                checked={state.isEnabled}
+                                onChange={(e) =>
+                                    setState({ ...state, isEnabled: e.target.checked })
+                                }
+                                className="h-4 w-4 rounded border-border/90 bg-background"
+                            />
+                            Enabled (uncheck to create the trigger in a paused state)
+                        </label>
+
+                        {state.triggerType === 'cron' ? (
+                            <CronFields state={state} setState={setState} />
+                        ) : null}
+
+                        {state.triggerType === 'webhook' ? (
+                            <WebhookFields
+                                state={state}
+                                setState={setState}
+                                previewUrl={webhookPreview}
+                            />
+                        ) : null}
+
+                        {needsCollections ? (
+                            <RecordFields
+                                state={state}
+                                setState={setState}
+                                collections={collections}
+                                collectionsLoading={collectionsLoading}
+                                collectionsError={collectionsError}
+                                fields={fields}
+                                fieldsLoading={fieldsLoading}
+                            />
+                        ) : null}
+
+                        {formError ? (
+                            <ThemedAlert
+                                status="danger"
+                                title="Cannot create trigger"
+                                description={formError}
+                            />
+                        ) : null}
+
+                        <div className="flex justify-end gap-3 pt-1">
+                            <Button
+                                type="button"
+                                variant="outline"
+                                onPress={() =>
+                                    void navigate({
+                                        to: '/workflows/$workflowId',
+                                        params: { workflowId },
+                                    })
+                                }
+                            >
+                                Cancel
+                            </Button>
+                            <Button type="submit" variant="primary" isDisabled={submitting}>
+                                {submitting ? 'Creating...' : 'Create trigger'}
+                            </Button>
+                        </div>
+                    </form>
+                </Card.Content>
+            </Card>
+        </div>
+    );
+}
+
+function CronFields({
+    state,
+    setState,
+}: {
+    state: TriggerFormState;
+    setState: (s: TriggerFormState) => void;
+}) {
+    return (
+        <TextField variant="secondary" isRequired>
+            <Label className="text-sm font-semibold text-foreground">Schedule expression</Label>
+            <Input
+                className="h-11 border-border/90 bg-background font-mono"
+                placeholder="rate(5 minutes)"
+                value={state.scheduleExpression}
+                onChange={(e) =>
+                    setState({ ...state, scheduleExpression: e.target.value })
+                }
+            />
+            <p className="mt-1 text-xs text-muted">
+                Accepts AWS EventBridge expressions: <code>rate(5 minutes)</code>,{' '}
+                <code>cron(0 9 * * ? *)</code>, or <code>at(2026-01-01T00:00:00)</code>.
+            </p>
+        </TextField>
+    );
+}
+
+function WebhookFields({
+    state,
+    setState,
+    previewUrl,
+}: {
+    state: TriggerFormState;
+    setState: (s: TriggerFormState) => void;
+    previewUrl: string | null;
+}) {
+    const [copied, setCopied] = useState(false);
+    const copy = async () => {
+        if (!previewUrl) return;
+        try {
+            await navigator.clipboard.writeText(previewUrl);
+            setCopied(true);
+            setTimeout(() => setCopied(false), 1500);
+        } catch {
+            // clipboard may be unavailable — fall back silently
+        }
+    };
+
+    return (
+        <div className="flex flex-col gap-4">
+            <TextField variant="secondary" isRequired>
+                <Label className="text-sm font-semibold text-foreground">Webhook path</Label>
+                <Input
+                    className="h-11 border-border/90 bg-background font-mono"
+                    placeholder="stripe-events"
+                    value={state.webhookPath}
+                    onChange={(e) =>
+                        setState({
+                            ...state,
+                            webhookPath: e.target.value.toLowerCase(),
+                        })
+                    }
+                />
+                <p className="mt-1 text-xs text-muted">
+                    Lowercase letters, digits, <code>_</code> and <code>-</code> only. 3–100 characters.
+                </p>
+            </TextField>
+
+            {previewUrl ? (
+                <div className="flex flex-wrap items-center gap-3 rounded-xl border border-border/80 bg-background p-3 text-sm">
+                    <span className="text-xs font-semibold uppercase tracking-wide text-muted">
+                        Public URL
+                    </span>
+                    <code className="break-all font-mono text-xs">{previewUrl}</code>
+                    <Button type="button" variant="outline" onPress={() => void copy()}>
+                        {copied ? 'Copied' : 'Copy'}
+                    </Button>
+                </div>
+            ) : null}
+
+            <TextField variant="secondary">
+                <Label className="text-sm font-semibold text-foreground">
+                    HMAC signing secret (optional)
+                </Label>
+                <Input
+                    className="h-11 border-border/90 bg-background font-mono"
+                    placeholder="STRIPE_WEBHOOK_SECRET"
+                    value={state.secretKeyRef}
+                    onChange={(e) => setState({ ...state, secretKeyRef: e.target.value })}
+                />
+                <p className="mt-1 text-xs text-muted">
+                    Name of an existing tenant secret. When set, incoming requests must carry a
+                    matching HMAC signature.
+                </p>
+            </TextField>
+        </div>
+    );
+}
+
+function RecordFields({
+    state,
+    setState,
+    collections,
+    collectionsLoading,
+    collectionsError,
+    fields,
+    fieldsLoading,
+}: {
+    state: TriggerFormState;
+    setState: (s: TriggerFormState) => void;
+    collections: Collection[];
+    collectionsLoading: boolean;
+    collectionsError: string | null;
+    fields: Field[];
+    fieldsLoading: boolean;
+}) {
+    return (
+        <div className="flex flex-col gap-4">
+            <div className="flex flex-col gap-1.5">
+                <label
+                    htmlFor="trigger-collection"
+                    className="text-sm font-semibold text-foreground"
+                >
+                    Collection
+                </label>
+                <select
+                    id="trigger-collection"
+                    className="h-11 rounded-lg border border-border/90 bg-background px-3 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary/40"
+                    value={state.collectionId}
+                    onChange={(e) => setState({ ...state, collectionId: e.target.value })}
+                    disabled={collectionsLoading}
+                >
+                    <option value="">
+                        {collectionsLoading ? 'Loading collections…' : 'Select a collection…'}
+                    </option>
+                    {collections.map((collection) => (
+                        <option key={collection.id} value={collection.id}>
+                            {collection.name}
+                        </option>
+                    ))}
+                </select>
+                {collectionsError ? (
+                    <p className="text-xs text-danger">{collectionsError}</p>
+                ) : null}
+            </div>
+
+            <div>
+                <p className="text-sm font-semibold text-foreground">
+                    Filter rules (optional)
+                </p>
+                <p className="text-xs text-muted">
+                    Only fire the workflow when the record matches these rules.
+                    {fieldsLoading ? ' Loading fields…' : null}
+                </p>
+            </div>
+            <RuleBuilder
+                match={state.filterMatch}
+                rules={state.filterRules}
+                availableFields={fields}
+                isDisabled={!state.collectionId}
+                onChange={(next) =>
+                    setState({
+                        ...state,
+                        filterMatch: next.match,
+                        filterRules: next.rules,
+                    })
+                }
+            />
+        </div>
+    );
+}

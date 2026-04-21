@@ -7,6 +7,7 @@ import type { WorkflowVersion } from '#/lib/api/types/contracts';
 import { ThemedAlert } from '#/features/auth/ui/themed-alert';
 import { usePermissions } from '#/features/auth/model/use-permissions';
 import { useWorkflow } from '../model/use-workflow';
+import { TriggersList } from './triggers-list';
 
 function versionTone(status: string) {
     if (status === 'published') return 'bg-success/10 text-success border-success/25';
@@ -53,6 +54,11 @@ export function WorkflowDetail({ workflowId }: { workflowId: string }) {
                 return;
             }
             setTriggeredRunId(result.runId);
+            // Auto-navigate to the run trace; the run detail page polls until complete.
+            void navigate({
+                to: '/workflows/$workflowId/runs/$runId',
+                params: { workflowId, runId: result.runId },
+            });
         } catch (error) {
             setActionError(getApiErrorMessage(error, 'Unable to trigger this workflow right now.'));
         } finally {
@@ -167,22 +173,15 @@ export function WorkflowDetail({ workflowId }: { workflowId: string }) {
             </Card>
 
             {triggeredRunId ? (
-                <div className="flex flex-wrap items-center gap-3">
-                    <ThemedAlert status="success" title="Workflow triggered" description={`Run ID: ${triggeredRunId}`} />
-                    <Button
-                        variant="outline"
-                        onPress={() =>
-                            void navigate({
-                                to: '/workflows/$workflowId/runs/$runId',
-                                params: { workflowId, runId: triggeredRunId },
-                            })
-                        }
-                    >
-                        Open run
-                    </Button>
-                </div>
+                <ThemedAlert
+                    status="success"
+                    title="Workflow triggered"
+                    description={`Navigating to run ${triggeredRunId}…`}
+                />
             ) : null}
             {actionError ? <ThemedAlert status="danger" title="Action failed" description={actionError} /> : null}
+
+            <TriggersList workflowId={workflowId} />
 
             <Card className="border border-border/80 bg-surface p-5 sm:p-6">
                 <Card.Header className="p-0">

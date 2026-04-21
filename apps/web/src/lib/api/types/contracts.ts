@@ -206,3 +206,149 @@ export interface UpdateFieldInput {
     name?: string;
     required?: boolean;
 }
+
+// --- Workflow Triggers (Phase 5 / UI Phase 3) ---
+
+/**
+ * The DB trigger_type enum includes a superset of what the create endpoint
+ * accepts today — legacy/reserved values like `manual`, `api`, `scheduled`,
+ * `whatsapp_message` may appear on existing rows. UI rendering tolerates
+ * them; forms only create the subset validated by `createWorkflowTriggerSchema`.
+ */
+export type WorkflowTriggerType =
+    | 'manual'
+    | 'api'
+    | 'scheduled'
+    | 'webhook'
+    | 'cron'
+    | 'record_created'
+    | 'record_updated'
+    | 'whatsapp_message';
+
+export type TriggerFilterOperator =
+    | 'eq'
+    | 'ne'
+    | 'in'
+    | 'gt'
+    | 'gte'
+    | 'lt'
+    | 'lte'
+    | 'contains'
+    | 'exists';
+
+export interface TriggerFilterRule {
+    field: string;
+    op: TriggerFilterOperator;
+    value?: unknown;
+}
+
+export interface TriggerFilter {
+    match: 'all' | 'any';
+    rules: TriggerFilterRule[];
+}
+
+export interface WorkflowTrigger {
+    id: string;
+    workflowId: string;
+    triggerType: WorkflowTriggerType;
+    isEnabled: boolean;
+    scheduleExpression: string | null;
+    eventbridgeScheduleName: string | null;
+    collectionId: string | null;
+    fieldFilter: TriggerFilter | null;
+    webhookPath: string | null;
+    secretKeyRef: string | null;
+    createdAt: string;
+    updatedAt: string;
+}
+
+/**
+ * Mirrors `createWorkflowTriggerSchema` from `@neon-monorepo/workflow-contracts`.
+ * Kept as a plain interface here to avoid dragging zod into the client bundle.
+ */
+export interface WorkflowTriggerCreateInput {
+    workflowId: string;
+    triggerType: 'cron' | 'webhook' | 'record_created' | 'record_updated';
+    isEnabled?: boolean;
+    scheduleExpression?: string;
+    collectionId?: string;
+    fieldFilter?: TriggerFilter;
+    webhookPath?: string;
+    secretKeyRef?: string;
+}
+
+export interface WorkflowTriggerUpdateInput {
+    isEnabled?: boolean;
+    scheduleExpression?: string;
+    fieldFilter?: TriggerFilter | null;
+    secretKeyRef?: string | null;
+}
+
+// --- Ops types (Phase 6 Dashboard) ---
+
+export interface QueueDepth {
+    approximate: number;
+    inFlight: number;
+    delayed: number;
+}
+
+export interface OpsQueueDepthResponse {
+    primary: QueueDepth;
+    dlq: QueueDepth | null;
+}
+
+export interface ReconciliationTotals {
+    expected: number;
+    actual: number;
+    missing: number;
+    orphaned: number;
+    drifted: number;
+}
+
+export interface OpsSchedulerDriftResponse {
+    missing: unknown[];
+    orphaned: unknown[];
+    drifted: unknown[];
+    totals: ReconciliationTotals;
+}
+
+export type RunStatsWindow = '24h' | '7d' | '30d';
+
+export interface RunsByStatus {
+    total: number;
+    pending: number;
+    running: number;
+    completed: number;
+    failed: number;
+    cancelled: number;
+}
+
+export interface TopFailingWorkflow {
+    workflowId: string;
+    failedCount: number;
+}
+
+export interface OpsRunStats {
+    window: RunStatsWindow;
+    runs: RunsByStatus;
+    topFailing: TopFailingWorkflow[];
+}
+
+export interface OpsWorkflowCounts {
+    total: number;
+    draft: number;
+    active: number;
+    archived: number;
+}
+
+export interface OpsRateLimitHits {
+    windowHours: number;
+    count: number;
+}
+
+export interface OpsRunStatsResponse {
+    runStats: OpsRunStats;
+    workflowCounts: OpsWorkflowCounts;
+    rateLimitHits: OpsRateLimitHits;
+}
+

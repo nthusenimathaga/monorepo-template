@@ -22,6 +22,7 @@ import { Route as WorkflowsWorkflowIdIndexRouteImport } from './routes/workflows
 import { Route as CollectionsCollectionIdIndexRouteImport } from './routes/collections/$collectionId/index'
 import { Route as WorkflowsWorkflowIdRunsIndexRouteImport } from './routes/workflows/$workflowId/runs/index'
 import { Route as WorkflowsWorkflowIdVersionsNewRouteImport } from './routes/workflows/$workflowId/versions/new'
+import { Route as WorkflowsWorkflowIdTriggersNewRouteImport } from './routes/workflows/$workflowId/triggers/new'
 import { Route as CollectionsCollectionIdFieldsNewRouteImport } from './routes/collections/$collectionId/fields/new'
 import { Route as WorkflowsWorkflowIdRunsRunIdIndexRouteImport } from './routes/workflows/$workflowId/runs/$runId/index'
 
@@ -94,6 +95,12 @@ const WorkflowsWorkflowIdVersionsNewRoute =
     path: '/workflows/$workflowId/versions/new',
     getParentRoute: () => rootRouteImport,
   } as any)
+const WorkflowsWorkflowIdTriggersNewRoute =
+  WorkflowsWorkflowIdTriggersNewRouteImport.update({
+    id: '/workflows/$workflowId/triggers/new',
+    path: '/workflows/$workflowId/triggers/new',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const CollectionsCollectionIdFieldsNewRoute =
   CollectionsCollectionIdFieldsNewRouteImport.update({
     id: '/collections/$collectionId/fields/new',
@@ -120,6 +127,7 @@ export interface FileRoutesByFullPath {
   '/collections/$collectionId/': typeof CollectionsCollectionIdIndexRoute
   '/workflows/$workflowId/': typeof WorkflowsWorkflowIdIndexRoute
   '/collections/$collectionId/fields/new': typeof CollectionsCollectionIdFieldsNewRoute
+  '/workflows/$workflowId/triggers/new': typeof WorkflowsWorkflowIdTriggersNewRoute
   '/workflows/$workflowId/versions/new': typeof WorkflowsWorkflowIdVersionsNewRoute
   '/workflows/$workflowId/runs/': typeof WorkflowsWorkflowIdRunsIndexRoute
   '/workflows/$workflowId/runs/$runId/': typeof WorkflowsWorkflowIdRunsRunIdIndexRoute
@@ -137,6 +145,7 @@ export interface FileRoutesByTo {
   '/collections/$collectionId': typeof CollectionsCollectionIdIndexRoute
   '/workflows/$workflowId': typeof WorkflowsWorkflowIdIndexRoute
   '/collections/$collectionId/fields/new': typeof CollectionsCollectionIdFieldsNewRoute
+  '/workflows/$workflowId/triggers/new': typeof WorkflowsWorkflowIdTriggersNewRoute
   '/workflows/$workflowId/versions/new': typeof WorkflowsWorkflowIdVersionsNewRoute
   '/workflows/$workflowId/runs': typeof WorkflowsWorkflowIdRunsIndexRoute
   '/workflows/$workflowId/runs/$runId': typeof WorkflowsWorkflowIdRunsRunIdIndexRoute
@@ -155,6 +164,7 @@ export interface FileRoutesById {
   '/collections/$collectionId/': typeof CollectionsCollectionIdIndexRoute
   '/workflows/$workflowId/': typeof WorkflowsWorkflowIdIndexRoute
   '/collections/$collectionId/fields/new': typeof CollectionsCollectionIdFieldsNewRoute
+  '/workflows/$workflowId/triggers/new': typeof WorkflowsWorkflowIdTriggersNewRoute
   '/workflows/$workflowId/versions/new': typeof WorkflowsWorkflowIdVersionsNewRoute
   '/workflows/$workflowId/runs/': typeof WorkflowsWorkflowIdRunsIndexRoute
   '/workflows/$workflowId/runs/$runId/': typeof WorkflowsWorkflowIdRunsRunIdIndexRoute
@@ -174,6 +184,7 @@ export interface FileRouteTypes {
     | '/collections/$collectionId/'
     | '/workflows/$workflowId/'
     | '/collections/$collectionId/fields/new'
+    | '/workflows/$workflowId/triggers/new'
     | '/workflows/$workflowId/versions/new'
     | '/workflows/$workflowId/runs/'
     | '/workflows/$workflowId/runs/$runId/'
@@ -191,6 +202,7 @@ export interface FileRouteTypes {
     | '/collections/$collectionId'
     | '/workflows/$workflowId'
     | '/collections/$collectionId/fields/new'
+    | '/workflows/$workflowId/triggers/new'
     | '/workflows/$workflowId/versions/new'
     | '/workflows/$workflowId/runs'
     | '/workflows/$workflowId/runs/$runId'
@@ -208,6 +220,7 @@ export interface FileRouteTypes {
     | '/collections/$collectionId/'
     | '/workflows/$workflowId/'
     | '/collections/$collectionId/fields/new'
+    | '/workflows/$workflowId/triggers/new'
     | '/workflows/$workflowId/versions/new'
     | '/workflows/$workflowId/runs/'
     | '/workflows/$workflowId/runs/$runId/'
@@ -226,6 +239,7 @@ export interface RootRouteChildren {
   CollectionsCollectionIdIndexRoute: typeof CollectionsCollectionIdIndexRoute
   WorkflowsWorkflowIdIndexRoute: typeof WorkflowsWorkflowIdIndexRoute
   CollectionsCollectionIdFieldsNewRoute: typeof CollectionsCollectionIdFieldsNewRoute
+  WorkflowsWorkflowIdTriggersNewRoute: typeof WorkflowsWorkflowIdTriggersNewRoute
   WorkflowsWorkflowIdVersionsNewRoute: typeof WorkflowsWorkflowIdVersionsNewRoute
   WorkflowsWorkflowIdRunsIndexRoute: typeof WorkflowsWorkflowIdRunsIndexRoute
   WorkflowsWorkflowIdRunsRunIdIndexRoute: typeof WorkflowsWorkflowIdRunsRunIdIndexRoute
@@ -324,6 +338,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof WorkflowsWorkflowIdVersionsNewRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/workflows/$workflowId/triggers/new': {
+      id: '/workflows/$workflowId/triggers/new'
+      path: '/workflows/$workflowId/triggers/new'
+      fullPath: '/workflows/$workflowId/triggers/new'
+      preLoaderRoute: typeof WorkflowsWorkflowIdTriggersNewRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/collections/$collectionId/fields/new': {
       id: '/collections/$collectionId/fields/new'
       path: '/collections/$collectionId/fields/new'
@@ -354,6 +375,7 @@ const rootRouteChildren: RootRouteChildren = {
   CollectionsCollectionIdIndexRoute: CollectionsCollectionIdIndexRoute,
   WorkflowsWorkflowIdIndexRoute: WorkflowsWorkflowIdIndexRoute,
   CollectionsCollectionIdFieldsNewRoute: CollectionsCollectionIdFieldsNewRoute,
+  WorkflowsWorkflowIdTriggersNewRoute: WorkflowsWorkflowIdTriggersNewRoute,
   WorkflowsWorkflowIdVersionsNewRoute: WorkflowsWorkflowIdVersionsNewRoute,
   WorkflowsWorkflowIdRunsIndexRoute: WorkflowsWorkflowIdRunsIndexRoute,
   WorkflowsWorkflowIdRunsRunIdIndexRoute:

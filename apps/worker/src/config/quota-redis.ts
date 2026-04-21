@@ -71,6 +71,41 @@ export function isQuotaRedisAvailable(): boolean {
     return available;
 }
 
+/**
+ * Wait for the quota Redis client to become ready without issuing commands.
+ *
+ * This avoids early command failures when the socket is still connecting and
+ * `enableOfflineQueue` is disabled.
+ */
+export async function waitForQuotaRedisReady(timeoutMs = 2500): Promise<boolean> {
+    const redis = getQuotaRedis();
+    if (available) return true;
+
+    await new Promise<void>((resolve) => {
+        let done = false;
+        const finish = () => {
+            if (done) return;
+            done = true;
+            clearTimeout(timer);
+            redis.off('ready', onReady);
+            redis.off('close', onCloseOrEnd);
+            redis.off('end', onCloseOrEnd);
+            resolve();
+        };
+
+        const onReady = () => finish();
+        const onCloseOrEnd = () => finish();
+
+        const timer = setTimeout(finish, timeoutMs);
+
+        redis.on('ready', onReady);
+        redis.on('close', onCloseOrEnd);
+        redis.on('end', onCloseOrEnd);
+    });
+
+    return available;
+}
+
 export async function closeQuotaRedis(): Promise<void> {
     if (!client) return;
     try {

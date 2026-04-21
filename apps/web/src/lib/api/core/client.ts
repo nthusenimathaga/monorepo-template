@@ -3,6 +3,7 @@ import { AuthApi } from '../auth/auth-api';
 import { WorkflowsApi } from '../workflows/workflows-api';
 import { SecretsApi } from '../secrets/secrets-api';
 import { CollectionsApi } from '../collections/collections-api';
+import { TriggersApi } from '../triggers/triggers-api';
 import { HttpClient, safeJson } from './http';
 import type { TokenStore } from '../session/token-store';
 import { webTokenStore } from '../session/token-store';
@@ -28,6 +29,9 @@ import type {
     WorkflowRun,
     WorkflowRunLog,
     WorkflowRunStep,
+    WorkflowTrigger,
+    WorkflowTriggerCreateInput,
+    WorkflowTriggerUpdateInput,
     WorkflowVersion,
 } from '../types/contracts';
 import { env } from '#/config/env';
@@ -38,6 +42,7 @@ export class ApiClient {
     private readonly workflowsApi: WorkflowsApi;
     private readonly secretsApi: SecretsApi;
     private readonly collectionsApi: CollectionsApi;
+    private readonly triggersApi: TriggersApi;
     private readonly tokenStore: TokenStore;
 
     private accessToken: string | null = null;
@@ -53,6 +58,7 @@ export class ApiClient {
         this.workflowsApi = new WorkflowsApi(authorizedHttp);
         this.secretsApi = new SecretsApi(authorizedHttp);
         this.collectionsApi = new CollectionsApi(authorizedHttp);
+        this.triggersApi = new TriggersApi(authorizedHttp);
         this.tokenStore = tokenStore;
     }
 
@@ -247,6 +253,53 @@ export class ApiClient {
         opts?: { limit?: number; offset?: number },
     ): Promise<{ records: CollectionRecord[] }> {
         return this.collectionsApi.listRecords(collectionId, opts);
+    }
+
+    // Workflow Triggers
+    async listWorkflowTriggers(opts?: {
+        workflowId?: string;
+        triggerType?: string;
+    }): Promise<{ triggers: WorkflowTrigger[] }> {
+        return this.triggersApi.listTriggers(opts);
+    }
+
+    async getWorkflowTrigger(triggerId: string): Promise<{ trigger: WorkflowTrigger }> {
+        return this.triggersApi.getTrigger(triggerId);
+    }
+
+    async createWorkflowTrigger(
+        body: WorkflowTriggerCreateInput,
+    ): Promise<{ trigger: WorkflowTrigger }> {
+        return this.triggersApi.createTrigger(body);
+    }
+
+    async updateWorkflowTrigger(
+        triggerId: string,
+        body: WorkflowTriggerUpdateInput,
+    ): Promise<{ trigger: WorkflowTrigger }> {
+        return this.triggersApi.updateTrigger(triggerId, body);
+    }
+
+    async deleteWorkflowTrigger(triggerId: string): Promise<void> {
+        return this.triggersApi.deleteTrigger(triggerId);
+    }
+
+    // ---------------------------------------------------------------------------
+    // Ops
+    // ---------------------------------------------------------------------------
+
+    async getOpsQueueDepth(): Promise<import('../types/contracts').OpsQueueDepthResponse> {
+        return this.request('/api/ops/queue-depth');
+    }
+
+    async getOpsSchedulerDrift(): Promise<import('../types/contracts').OpsSchedulerDriftResponse> {
+        return this.request('/api/ops/scheduler-drift');
+    }
+
+    async getOpsRunStats(
+        window: import('../types/contracts').RunStatsWindow = '24h',
+    ): Promise<import('../types/contracts').OpsRunStatsResponse> {
+        return this.request(`/api/ops/run-stats?window=${window}`);
     }
 
     async request<T>(path: string, options?: ApiRequestOptions): Promise<T> {

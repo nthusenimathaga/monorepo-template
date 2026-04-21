@@ -1,11 +1,129 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Button, Card } from '@heroui/react';
 import { useNavigate } from '@tanstack/react-router';
 import { apiClient } from '#/lib/api/core/client';
-import type { RunStatus } from '#/lib/api/types/contracts';
+import type { RunStatus, WorkflowRun } from '#/lib/api/types/contracts';
 import { ThemedAlert } from '#/features/auth/ui/themed-alert';
 import { usePermissions } from '#/features/auth/model/use-permissions';
 import { ACTIVE_STATUSES, useWorkflowRuns } from '../model/use-workflow-runs';
+
+const ALL_STATUSES: RunStatus[] = ['pending', 'running', 'completed', 'failed', 'cancelled'];
+
+type RunFilters = {
+    statuses: Set<RunStatus>;
+    triggerType: string;
+    dateFrom: string;
+    dateTo: string;
+};
+
+function applyFilters(runs: WorkflowRun[], filters: RunFilters): WorkflowRun[] {
+    return runs.filter((run) => {
+        if (filters.statuses.size > 0 && !filters.statuses.has(run.status)) return false;
+        if (filters.triggerType && run.triggerType !== filters.triggerType) return false;
+        if (filters.dateFrom) {
+            const from = new Date(filters.dateFrom).getTime();
+            const started = run.startedAt ? new Date(run.startedAt).getTime() : 0;
+            if (started < from) return false;
+        }
+        if (filters.dateTo) {
+            const to = new Date(filters.dateTo).getTime() + 86_400_000; // inclusive day
+            const started = run.startedAt ? new Date(run.startedAt).getTime() : 0;
+            if (started >= to) return false;
+        }
+        return true;
+    });
+}
+
+function RunFiltersBar({
+    runs,
+    filters,
+    onChange,
+}: {
+    runs: WorkflowRun[];
+    filters: RunFilters;
+    onChange: (f: RunFilters) => void;
+}) {
+    const triggerTypes = useMemo(
+        () => [...new Set(runs.map((r) => r.triggerType).filter(Boolean))].sort(),
+        [runs],
+    );
+
+    const toggleStatus = (s: RunStatus) => {
+        const next = new Set(filters.statuses);
+        if (next.has(s)) next.delete(s);
+        else next.add(s);
+        onChange({ ...filters, statuses: next });
+    };
+
+    return (
+        <div className="flex flex-wrap items-end gap-3 rounded-xl border border-border/60 bg-surface p-3">
+            {/* Status chips */}
+            <div className="flex flex-wrap gap-1.5">
+                {ALL_STATUSES.map((s) => (
+                    <button
+                        key={s}
+                        type="button"
+                        onClick={() => toggleStatus(s)}
+                        className={`rounded-full border px-2.5 py-0.5 text-xs font-semibold uppercase tracking-[0.1em] transition-colors ${filters.statuses.has(s)
+                                ? 'border-primary bg-primary/10 text-primary'
+                                : 'border-border bg-background text-muted hover:border-primary/40'
+                            }`}
+                    >
+                        {s}
+                    </button>
+                ))}
+            </div>
+
+            {/* Trigger type */}
+            {triggerTypes.length > 0 && (
+                <select
+                    value={filters.triggerType}
+                    onChange={(e) => onChange({ ...filters, triggerType: e.target.value })}
+                    className="rounded-md border border-border bg-background px-2.5 py-1 text-xs text-black"
+                >
+                    <option value="">All triggers</option>
+                    {triggerTypes.map((t) => (
+                        <option key={t} value={t}>
+                            {t}
+                        </option>
+                    ))}
+                </select>
+            )}
+
+            {/* Date range */}
+            <div className="flex items-center gap-1.5">
+                <input
+                    type="date"
+                    value={filters.dateFrom}
+                    onChange={(e) => onChange({ ...filters, dateFrom: e.target.value })}
+                    className="rounded-md border border-border bg-background px-2 py-1 text-xs text-black"
+                    aria-label="From date"
+                />
+                <span className="text-xs text-muted">–</span>
+                <input
+                    type="date"
+                    value={filters.dateTo}
+                    onChange={(e) => onChange({ ...filters, dateTo: e.target.value })}
+                    className="rounded-md border border-border bg-background px-2 py-1 text-xs text-black"
+                    aria-label="To date"
+                />
+            </div>
+
+            {/* Clear */}
+            {(filters.statuses.size > 0 || filters.triggerType || filters.dateFrom || filters.dateTo) && (
+                <button
+                    type="button"
+                    onClick={() =>
+                        onChange({ statuses: new Set(), triggerType: '', dateFrom: '', dateTo: '' })
+                    }
+                    className="text-xs text-muted underline hover:text-black"
+                >
+                    Clear filters
+                </button>
+            )}
+        </div>
+    );
+}
 
 function runStatusTone(status: RunStatus) {
     switch (status) {
@@ -46,6 +164,14 @@ export function RunList({ workflowId }: { workflowId: string }) {
     const canCancel = has('workflows:cancel');
     const [cancelError, setCancelError] = useState<string | null>(null);
     const [cancellingId, setCancellingId] = useState<string | null>(null);
+    const [filters, setFilters] = useState<RunFilters>({
+        statuses: new Set(),
+        triggerType: '',
+        dateFrom: '',
+        dateTo: '',
+    });
+
+    const filteredRuns = useMemo(() => applyFilters(runs, filters), [runs, filters]);
 
     const handleCancel = async (runId: string) => {
         setCancelError(null);
@@ -81,6 +207,10 @@ export function RunList({ workflowId }: { workflowId: string }) {
                 <ThemedAlert status="danger" title="Cancel failed" description={cancelError} />
             )}
 
+            {!loading && runs.length > 0 && (
+                <RunFiltersBar runs={runs} filters={filters} onChange={setFilters} />
+            )}
+
             {loading && (
                 <p className="text-sm uppercase tracking-[0.14em] text-muted">Loading runs...</p>
             )}
@@ -95,7 +225,13 @@ export function RunList({ workflowId }: { workflowId: string }) {
                 </Card>
             )}
 
-            {!loading && runs.length > 0 && (
+            {!loading && runs.length > 0 && filteredRuns.length === 0 && (
+                <Card className="border border-border/80 bg-surface p-8 text-center">
+                    <p className="text-sm text-muted">No runs match the current filters.</p>
+                </Card>
+            )}
+
+            {!loading && filteredRuns.length > 0 && (
                 <Card className="border border-border/80 bg-surface">
                     <div className="overflow-x-auto">
                         <table className="w-full text-sm">
@@ -110,7 +246,7 @@ export function RunList({ workflowId }: { workflowId: string }) {
                                 </tr>
                             </thead>
                             <tbody>
-                                {runs.map((run) => (
+                                {filteredRuns.map((run) => (
                                     <tr
                                         key={run.id}
                                         className="cursor-pointer border-b border-border/40 last:border-0 hover:bg-muted/5"
