@@ -1,14 +1,4 @@
-import { useState } from 'react';
-import {
-    ActivityIndicator,
-    FlatList,
-    Pressable,
-    Text,
-    TextInput,
-    View,
-} from 'react-native';
-import { Button } from 'heroui-native';
-import { apiClient } from '../../lib/api/core/client';
+import { ActivityIndicator, FlatList, Pressable, Text, View } from 'react-native';
 import type { Workflow, WorkflowStatus } from '../../lib/api/types/contracts';
 import { useWorkflows } from '../model/use-workflows';
 
@@ -28,44 +18,13 @@ type Props = {
     onSelectWorkflow: (workflowId: string) => void;
 };
 
+/**
+ * Read-only list of workflows. Authoring (create/edit/publish) stays on web;
+ * mobile is scoped to triggering + monitoring. Tapping a row opens the
+ * workflow detail screen.
+ */
 export function WorkflowList({ onSelectWorkflow }: Props) {
     const { workflows, loading, error, refetch } = useWorkflows();
-
-    const [showForm, setShowForm] = useState(false);
-    const [nameInput, setNameInput] = useState('');
-    const [submitting, setSubmitting] = useState(false);
-    const [formError, setFormError] = useState<string | null>(null);
-    const [triggering, setTriggering] = useState<string | null>(null);
-    const [triggeredRunId, setTriggeredRunId] = useState<string | null>(null);
-
-    const handleCreate = async () => {
-        if (!nameInput.trim()) return;
-        setFormError(null);
-        setSubmitting(true);
-        try {
-            await apiClient.createWorkflow({ name: nameInput.trim() });
-            setNameInput('');
-            setShowForm(false);
-            await refetch();
-        } catch {
-            setFormError('Unable to create workflow.');
-        } finally {
-            setSubmitting(false);
-        }
-    };
-
-    const handleTrigger = async (workflowId: string) => {
-        setTriggering(workflowId);
-        setTriggeredRunId(null);
-        try {
-            const result = await apiClient.triggerWorkflow(workflowId, {});
-            setTriggeredRunId(result.runId);
-        } catch {
-            // swallow — user can retry
-        } finally {
-            setTriggering(null);
-        }
-    };
 
     if (loading) {
         return (
@@ -81,47 +40,7 @@ export function WorkflowList({ onSelectWorkflow }: Props) {
             {/* Header */}
             <View className="flex-row items-center justify-between border-b border-border/60 px-5 py-4">
                 <Text className="font-display text-2xl font-extrabold text-foreground">Workflows</Text>
-                <Button
-                    variant="outline"
-                    size="sm"
-                    onPress={() => { setShowForm((v) => !v); setFormError(null); }}
-                >
-                    {showForm ? 'Cancel' : 'New'}
-                </Button>
             </View>
-
-            {/* New workflow form */}
-            {showForm && (
-                <View className="border-b border-border/60 bg-surface px-5 py-4 gap-3">
-                    <TextInput
-                        value={nameInput}
-                        onChangeText={setNameInput}
-                        placeholder="Workflow name"
-                        placeholderTextColor="#9ca3af"
-                        className="rounded-lg border border-border/80 bg-background px-3 py-2 text-sm text-foreground"
-                    />
-                    {formError && (
-                        <Text className="text-xs text-danger">{formError}</Text>
-                    )}
-                    <Button
-                        variant="primary"
-                        isLoading={submitting}
-                        isDisabled={submitting || nameInput.trim() === ''}
-                        onPress={() => void handleCreate()}
-                    >
-                        {submitting ? 'Creating…' : 'Create workflow'}
-                    </Button>
-                </View>
-            )}
-
-            {/* Triggered run notification */}
-            {triggeredRunId && (
-                <View className="mx-5 mt-4 rounded-lg border border-success/25 bg-success/10 px-4 py-3">
-                    <Text className="text-xs text-success">
-                        Run started: <Text className="font-mono">{triggeredRunId.slice(0, 8)}</Text>
-                    </Text>
-                </View>
-            )}
 
             {error && (
                 <View className="mx-5 mt-4 rounded-lg border border-danger/25 bg-danger/10 px-4 py-3">
@@ -129,10 +48,12 @@ export function WorkflowList({ onSelectWorkflow }: Props) {
                 </View>
             )}
 
-            {/* List */}
+            {/* Empty state */}
             {!error && workflows.length === 0 && (
                 <View className="flex-1 items-center justify-center px-5">
-                    <Text className="text-sm text-muted">No workflows yet. Create one to get started.</Text>
+                    <Text className="text-sm text-muted">
+                        No workflows yet. Create one from the web app to get started.
+                    </Text>
                 </View>
             )}
 
@@ -145,6 +66,8 @@ export function WorkflowList({ onSelectWorkflow }: Props) {
                 renderItem={({ item }: { item: Workflow }) => (
                     <Pressable
                         onPress={() => onSelectWorkflow(item.id)}
+                        accessibilityRole="button"
+                        accessibilityLabel={`Open workflow ${item.name}`}
                         className="rounded-xl border border-border/80 bg-surface p-4 active:opacity-70"
                     >
                         <View className="flex-row items-start justify-between gap-3">
@@ -157,24 +80,6 @@ export function WorkflowList({ onSelectWorkflow }: Props) {
                             <View className={`rounded-full px-2.5 py-0.5 ${statusColor(item.status)}`}>
                                 <Text className="text-xs font-semibold uppercase tracking-[1.5px]">{item.status}</Text>
                             </View>
-                        </View>
-                        <View className="mt-3 flex-row gap-2">
-                            <Button
-                                variant="outline"
-                                size="sm"
-                                isLoading={triggering === item.id}
-                                isDisabled={triggering !== null}
-                                onPress={(e) => { e.stopPropagation?.(); void handleTrigger(item.id); }}
-                            >
-                                Trigger
-                            </Button>
-                            <Button
-                                variant="outline"
-                                size="sm"
-                                onPress={() => onSelectWorkflow(item.id)}
-                            >
-                                View runs
-                            </Button>
                         </View>
                     </Pressable>
                 )}

@@ -29,6 +29,8 @@ const ROLE_PERMISSIONS: Record<TenantRole, string[]> = {
         'roles:update',
         'billing:read',
         'tenant:read',
+        'tenant:settings:read',
+        'tenant:settings:write',
     ],
 
     // Read-only + can trigger workflows
@@ -43,6 +45,7 @@ const ROLE_PERMISSIONS: Record<TenantRole, string[]> = {
         'workflow_triggers:read',
         'roles:read',
         'tenant:read',
+        'tenant:settings:read',
     ],
 };
 

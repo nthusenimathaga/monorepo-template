@@ -27,6 +27,7 @@ const primaryNav: Array<NavItem> = [
     { to: '/workflows', label: 'Workflows', icon: Workflow, permission: 'workflows:read' },
     { to: '/collections', label: 'Collections', icon: Database, permission: 'collections:read' },
     { to: '/secrets', label: 'Secrets Vault', icon: FileLock2, permission: 'secrets:read' },
+    { to: '/settings', label: 'Settings', icon: Settings, permission: 'tenant:settings:read' },
 ];
 
 const workspaceNav: Array<NavItem> = [

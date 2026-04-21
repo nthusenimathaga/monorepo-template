@@ -12,7 +12,8 @@
     "test": "vitest run",
     "lint": "eslint",
     "format": "prettier --check .",
-    "check": "prettier --write . && eslint --fix"
+    "check": "prettier --write . && eslint --fix",
+    "generate-routes": "node ./scripts/generate-routes.mjs"
   },
   "dependencies": {
     "@neon-monorepo/workflow-contracts": "workspace:*",

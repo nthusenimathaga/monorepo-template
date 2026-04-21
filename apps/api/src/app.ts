@@ -19,6 +19,7 @@ import { workflowTriggersRouter } from './routes/workflow-triggers.js';
 import { webhooksRouter } from './routes/webhooks.js';
 import { whatsappWebhooksRouter } from './routes/whatsapp-webhooks.js';
 import { opsRouter } from './routes/ops.js';
+import { tenantSettingsRouter } from './routes/tenant-settings.js';
 import type { Request, Response, NextFunction } from 'express';
 import crypto from 'node:crypto';
 
@@ -118,6 +119,7 @@ export function createApp(): express.Express {
   app.use('/api/collections', collectionsRouter);
   app.use('/api/workflow-triggers', workflowTriggersRouter);
   app.use('/api/ops', opsRouter);
+  app.use('/api/tenants/me', tenantSettingsRouter);
 
   // 404 handler
   app.use((req: Request, res: Response) => {

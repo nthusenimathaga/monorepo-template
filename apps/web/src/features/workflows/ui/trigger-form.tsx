@@ -5,6 +5,7 @@ import { apiClient } from '#/lib/api/core/client';
 import { ApiError, getApiErrorMessage } from '#/lib/api/core/errors';
 import { env } from '#/config/env';
 import { ThemedAlert } from '#/features/auth/ui/themed-alert';
+import { Breadcrumbs } from '#/components/breadcrumbs';
 import type { Collection, Field, WorkflowTrigger } from '#/lib/api/types/contracts';
 import {
     CREATABLE_TRIGGER_TYPES,
@@ -17,6 +18,7 @@ import {
     type CreatableTriggerType,
     type TriggerFormState,
 } from '../lib/trigger-form';
+import { useWorkflow } from '../model/use-workflow';
 import { RuleBuilder } from './rule-builder';
 
 interface TriggerFormProps {
@@ -30,6 +32,7 @@ interface TriggerFormProps {
 export function TriggerForm({ workflowId, triggerId, existingTrigger }: TriggerFormProps) {
     const isEdit = !!triggerId && !!existingTrigger;
     const navigate = useNavigate();
+    const { workflow } = useWorkflow(workflowId);
     const [state, setState] = useState<TriggerFormState>(
         isEdit ? triggerToFormState(existingTrigger) : initialTriggerFormState('cron'),
     );
@@ -150,6 +153,13 @@ export function TriggerForm({ workflowId, triggerId, existingTrigger }: TriggerF
 
     return (
         <div className="mx-auto flex w-full max-w-3xl flex-col gap-6">
+            <Breadcrumbs
+                items={[
+                    { label: 'Workflows', to: '/workflows' },
+                    { label: workflow?.name ?? 'Workflow', to: '/workflows/$workflowId', params: { workflowId } },
+                    { label: isEdit ? 'Edit trigger' : 'New trigger' },
+                ]}
+            />
             <Card className="border border-border/80 bg-surface p-5 sm:p-6">
                 <Card.Header className="flex flex-col items-start gap-2 p-0">
                     <Card.Title className="font-display text-3xl font-extrabold text-black">

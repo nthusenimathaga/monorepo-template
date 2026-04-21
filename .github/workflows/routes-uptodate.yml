@@ -1,0 +1,42 @@
+name: Routes up to date
+
+on:
+  pull_request:
+    paths:
+      - 'apps/web/src/routes/**'
+      - 'apps/web/src/routeTree.gen.ts'
+      - 'apps/web/scripts/generate-routes.mjs'
+      - 'apps/web/package.json'
+      - 'pnpm-lock.yaml'
+      - '.github/workflows/routes-uptodate.yml'
+  push:
+    branches: [main]
+
+jobs:
+  check-routes:
+    name: Regenerate and diff TanStack Router tree
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          run_install: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Regenerate route tree
+        run: pnpm --filter web generate-routes
+
+      - name: Fail if route tree is stale
+        run: |
+          if ! git diff --exit-code -- apps/web/src/routeTree.gen.ts; then
+            echo "::error::apps/web/src/routeTree.gen.ts is out of date. Run 'pnpm --filter web generate-routes' and commit the result."
+            exit 1
+          fi

@@ -3,6 +3,8 @@ import { Button, Card } from '@heroui/react';
 import { useNavigate } from '@tanstack/react-router';
 import type { RunStatus, WorkflowRunStep, WorkflowRunLog } from '#/lib/api/types/contracts';
 import { ThemedAlert } from '#/features/auth/ui/themed-alert';
+import { Breadcrumbs } from '#/components/breadcrumbs';
+import { useWorkflow } from '../../model/use-workflow';
 import { useWorkflowRun } from '../../model/use-workflow-run';
 import { formatJsonForDisplay } from '../../lib/redact';
 import { StepOutputAiAgent } from './step-output-ai-agent';
@@ -152,6 +154,7 @@ function downloadJson(filename: string, data: unknown) {
 export function RunDetail({ workflowId, runId }: { workflowId: string; runId: string }) {
     const navigate = useNavigate();
     const { run, steps, logs, loading, error, refetch } = useWorkflowRun(runId);
+    const { workflow } = useWorkflow(workflowId);
     const { copy, copied } = useCopyToClipboard();
 
     if (loading) {
@@ -186,6 +189,14 @@ export function RunDetail({ workflowId, runId }: { workflowId: string; runId: st
 
     return (
         <div className="mx-auto flex w-full max-w-5xl flex-col gap-6">
+            <Breadcrumbs
+                items={[
+                    { label: 'Workflows', to: '/workflows' },
+                    { label: workflow?.name ?? 'Workflow', to: '/workflows/$workflowId', params: { workflowId } },
+                    { label: 'Runs', to: '/workflows/$workflowId/runs', params: { workflowId } },
+                    { label: `Run ${run.id.slice(0, 8)}` },
+                ]}
+            />
             {/* Header */}
             <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="flex flex-col gap-1">

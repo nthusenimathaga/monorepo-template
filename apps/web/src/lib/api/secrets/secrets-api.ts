@@ -4,6 +4,7 @@ import type {
     TenantSecret,
     UpsertSecretInput,
     MessageResponse,
+    SecretUsageResponse,
 } from '../types/contracts';
 
 type JsonRequester = Pick<HttpClient, 'requestJson'> | {
@@ -23,5 +24,9 @@ export class SecretsApi {
 
     deleteSecret(secretKey: string): Promise<MessageResponse> {
         return this.http.requestJson(`/api/secrets/${secretKey}`, { method: 'DELETE' });
+    }
+
+    listSecretUsages(secretKey: string): Promise<SecretUsageResponse> {
+        return this.http.requestJson(`/api/secrets/${encodeURIComponent(secretKey)}/usages`);
     }
 }

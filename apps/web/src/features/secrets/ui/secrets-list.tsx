@@ -1,9 +1,15 @@
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
 import { Button, Card } from '@heroui/react';
 import { apiClient } from '#/lib/api/core/client';
 import { ThemedAlert } from '#/features/auth/ui/themed-alert';
 import { usePermissions } from '#/features/auth/model/use-permissions';
 import { useSecrets } from '../model/use-secrets';
+import type { SecretWorkflowUsage } from '#/lib/api/types/contracts';
+
+const SECRET_KEY_HELP =
+    'Allowed characters: letters, numbers, underscores, dashes. Max 64 chars.';
+const SECRET_VALUE_HELP =
+    'Any non-empty string up to 8192 characters. Never returned by the API after saving.';
 
 export function SecretsList() {
     const { secrets, loading, error, refetch } = useSecrets();
@@ -17,9 +23,19 @@ export function SecretsList() {
     const [descriptionInput, setDescriptionInput] = useState('');
     const [formError, setFormError] = useState<string | null>(null);
     const [submitting, setSubmitting] = useState(false);
+    const [showValue, setShowValue] = useState(false);
 
     const [deleteError, setDeleteError] = useState<string | null>(null);
     const [deletingId, setDeletingId] = useState<string | null>(null);
+
+    const [confirmKey, setConfirmKey] = useState<string | null>(null);
+    const [confirmUsages, setConfirmUsages] = useState<SecretWorkflowUsage[] | null>(null);
+    const [confirmLoading, setConfirmLoading] = useState(false);
+    const [confirmError, setConfirmError] = useState<string | null>(null);
+
+    const existingKeys = useMemo(() => new Set(secrets.map((s) => s.key)), [secrets]);
+    const trimmedKey = keyInput.trim();
+    const isRotation = trimmedKey.length > 0 && existingKeys.has(trimmedKey);
 
     const handleAdd = async (e: React.FormEvent) => {
         e.preventDefault();
@@ -28,13 +44,14 @@ export function SecretsList() {
 
         try {
             await apiClient.upsertSecret({
-                key: keyInput.trim(),
+                key: trimmedKey,
                 value: valueInput,
                 description: descriptionInput.trim() || undefined,
             });
             setKeyInput('');
             setValueInput('');
             setDescriptionInput('');
+            setShowValue(false);
             setShowForm(false);
             await refetch();
         } catch {
@@ -44,11 +61,39 @@ export function SecretsList() {
         }
     };
 
-    const handleDelete = async (secretKey: string) => {
+    const openDeleteConfirm = async (secretKey: string) => {
+        setConfirmKey(secretKey);
+        setConfirmUsages(null);
+        setConfirmError(null);
+        setConfirmLoading(true);
+        try {
+            const result = await apiClient.listSecretUsages(secretKey);
+            setConfirmUsages(result.usages);
+        } catch {
+            setConfirmError(
+                'Unable to check where this secret is used. Deleting may break running workflows.',
+            );
+            setConfirmUsages([]);
+        } finally {
+            setConfirmLoading(false);
+        }
+    };
+
+    const closeDeleteConfirm = () => {
+        setConfirmKey(null);
+        setConfirmUsages(null);
+        setConfirmError(null);
+        setConfirmLoading(false);
+    };
+
+    const handleConfirmedDelete = async () => {
+        if (!confirmKey) return;
+        const secretKey = confirmKey;
         setDeleteError(null);
         setDeletingId(secretKey);
         try {
             await apiClient.deleteSecret(secretKey);
+            closeDeleteConfirm();
             await refetch();
         } catch {
             setDeleteError('Unable to delete this secret. Please try again.');
@@ -66,6 +111,7 @@ export function SecretsList() {
                         variant="primary"
                         onPress={() => {
                             setFormError(null);
+                            setShowValue(false);
                             setShowForm((v) => !v);
                         }}
                     >
@@ -78,15 +124,16 @@ export function SecretsList() {
                 <ThemedAlert status="danger" title="Delete failed" description={deleteError} />
             )}
 
-            {/* Add secret inline form */}
             {showForm && (
                 <Card className="border border-border/80 bg-surface p-5 sm:p-6">
                     <Card.Header className="p-0 pb-4">
                         <Card.Title className="text-base font-semibold text-black">
-                            New secret
+                            {isRotation ? 'Rotate secret' : 'New secret'}
                         </Card.Title>
                         <Card.Description className="mt-1 text-sm text-muted">
-                            Values are write-only — they are never returned by the API after saving.
+                            {isRotation
+                                ? 'This key already exists. Saving will overwrite the stored value.'
+                                : 'Values are write-only — they are never returned by the API after saving.'}
                         </Card.Description>
                     </Card.Header>
 
@@ -114,6 +161,7 @@ export function SecretsList() {
                                     required
                                     className="rounded-lg border border-border/80 bg-background px-3 py-2 font-mono text-sm text-black placeholder:text-muted/50 focus:outline-none focus:ring-2 focus:ring-primary/40"
                                 />
+                                <p className="text-xs text-muted">{SECRET_KEY_HELP}</p>
                             </div>
 
                             <div className="flex flex-col gap-1.5">
@@ -141,16 +189,28 @@ export function SecretsList() {
                             >
                                 Value <span className="text-danger">*</span>
                             </label>
-                            <input
-                                id="secret-value"
-                                type="password"
-                                value={valueInput}
-                                onChange={(e) => setValueInput(e.target.value)}
-                                placeholder="••••••••"
-                                required
-                                autoComplete="new-password"
-                                className="rounded-lg border border-border/80 bg-background px-3 py-2 font-mono text-sm text-black placeholder:text-muted/50 focus:outline-none focus:ring-2 focus:ring-primary/40"
-                            />
+                            <div className="relative flex items-center">
+                                <input
+                                    id="secret-value"
+                                    type={showValue ? 'text' : 'password'}
+                                    value={valueInput}
+                                    onChange={(e) => setValueInput(e.target.value)}
+                                    placeholder="••••••••"
+                                    required
+                                    autoComplete="new-password"
+                                    className="w-full rounded-lg border border-border/80 bg-background px-3 py-2 pr-20 font-mono text-sm text-black placeholder:text-muted/50 focus:outline-none focus:ring-2 focus:ring-primary/40"
+                                />
+                                <button
+                                    type="button"
+                                    onClick={() => setShowValue((v) => !v)}
+                                    className="absolute right-2 rounded-md px-2 py-1 text-xs font-semibold uppercase tracking-[0.12em] text-muted hover:text-black"
+                                    aria-pressed={showValue}
+                                    aria-label={showValue ? 'Hide secret value' : 'Show secret value'}
+                                >
+                                    {showValue ? 'Hide' : 'Show'}
+                                </button>
+                            </div>
+                            <p className="text-xs text-muted">{SECRET_VALUE_HELP}</p>
                         </div>
 
                         <div className="flex justify-end gap-3 pt-1">
@@ -158,16 +218,21 @@ export function SecretsList() {
                                 type="submit"
                                 variant="primary"
                                 isLoading={submitting}
-                                isDisabled={submitting || keyInput.trim() === '' || valueInput === ''}
+                                isDisabled={submitting || trimmedKey === '' || valueInput === ''}
                             >
-                                {submitting ? 'Saving…' : 'Save secret'}
+                                {submitting
+                                    ? isRotation
+                                        ? 'Rotating…'
+                                        : 'Saving…'
+                                    : isRotation
+                                        ? 'Rotate'
+                                        : 'Save secret'}
                             </Button>
                         </div>
                     </form>
                 </Card>
             )}
 
-            {/* List */}
             {loading && (
                 <p className="text-sm uppercase tracking-[0.14em] text-muted">Loading secrets...</p>
             )}
@@ -224,7 +289,7 @@ export function SecretsList() {
                                                     size="sm"
                                                     isLoading={deletingId === secret.key}
                                                     isDisabled={deletingId !== null}
-                                                    onPress={() => void handleDelete(secret.key)}
+                                                    onPress={() => void openDeleteConfirm(secret.key)}
                                                 >
                                                     Delete
                                                 </Button>
@@ -236,6 +301,108 @@ export function SecretsList() {
                         </table>
                     </div>
                 </Card>
+            )}
+
+            {confirmKey && (
+                <div
+                    className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
+                    role="dialog"
+                    aria-modal="true"
+                    aria-labelledby="delete-secret-title"
+                >
+                    <Card className="w-full max-w-lg border border-border/80 bg-surface p-6">
+                        <Card.Header className="p-0 pb-3">
+                            <Card.Title
+                                id="delete-secret-title"
+                                className="text-base font-semibold text-black"
+                            >
+                                Delete secret{' '}
+                                <span className="font-mono text-sm">{confirmKey}</span>?
+                            </Card.Title>
+                            <Card.Description className="mt-1 text-sm text-muted">
+                                This action cannot be undone. Workflows that reference this key
+                                will start failing on their next run.
+                            </Card.Description>
+                        </Card.Header>
+
+                        {confirmLoading && (
+                            <p className="py-3 text-sm uppercase tracking-[0.14em] text-muted">
+                                Checking for usages...
+                            </p>
+                        )}
+
+                        {!confirmLoading && confirmError && (
+                            <div className="my-3">
+                                <ThemedAlert
+                                    status="warning"
+                                    title="Usage check failed"
+                                    description={confirmError}
+                                />
+                            </div>
+                        )}
+
+                        {!confirmLoading && confirmUsages && confirmUsages.length > 0 && (
+                            <div className="my-3">
+                                <ThemedAlert
+                                    status="warning"
+                                    title={`Used by ${confirmUsages.length} workflow${confirmUsages.length === 1 ? '' : 's'}`}
+                                    description="Deleting will break these workflows:"
+                                />
+                                <ul className="mt-3 max-h-56 space-y-2 overflow-y-auto rounded-md border border-border/60 bg-background p-3 text-sm">
+                                    {confirmUsages.map((usage) => (
+                                        <li key={usage.versionId} className="flex flex-col gap-1">
+                                            <span className="font-semibold text-black">
+                                                {usage.workflowName}{' '}
+                                                <span className="text-xs font-normal text-muted">
+                                                    v{usage.version}
+                                                </span>
+                                            </span>
+                                            <ul className="ml-4 list-disc space-y-0.5 text-xs text-muted">
+                                                {usage.steps.map((step) => (
+                                                    <li key={`${usage.versionId}-${step.stepId}`}>
+                                                        <span className="font-mono">
+                                                            {step.stepId}
+                                                        </span>{' '}
+                                                        ({step.stepName}) — {step.reason}
+                                                    </li>
+                                                ))}
+                                            </ul>
+                                        </li>
+                                    ))}
+                                </ul>
+                            </div>
+                        )}
+
+                        {!confirmLoading &&
+                            confirmUsages &&
+                            confirmUsages.length === 0 &&
+                            !confirmError && (
+                                <p className="my-3 text-sm text-muted">
+                                    No published workflows currently reference this key.
+                                </p>
+                            )}
+
+                        <div className="flex justify-end gap-3 pt-2">
+                            <Button
+                                type="button"
+                                variant="outline"
+                                onPress={closeDeleteConfirm}
+                                isDisabled={deletingId === confirmKey}
+                            >
+                                Cancel
+                            </Button>
+                            <Button
+                                type="button"
+                                variant="primary"
+                                isLoading={deletingId === confirmKey}
+                                isDisabled={confirmLoading || deletingId === confirmKey}
+                                onPress={() => void handleConfirmedDelete()}
+                            >
+                                Delete
+                            </Button>
+                        </div>
+                    </Card>
+                </div>
             )}
         </div>
     );

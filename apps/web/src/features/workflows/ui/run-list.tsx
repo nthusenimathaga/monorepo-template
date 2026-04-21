@@ -5,6 +5,8 @@ import { apiClient } from '#/lib/api/core/client';
 import type { RunStatus, WorkflowRun } from '#/lib/api/types/contracts';
 import { ThemedAlert } from '#/features/auth/ui/themed-alert';
 import { usePermissions } from '#/features/auth/model/use-permissions';
+import { Breadcrumbs } from '#/components/breadcrumbs';
+import { useWorkflow } from '../model/use-workflow';
 import { ACTIVE_STATUSES, useWorkflowRuns } from '../model/use-workflow-runs';
 
 const ALL_STATUSES: RunStatus[] = ['pending', 'running', 'completed', 'failed', 'cancelled'];
@@ -65,8 +67,8 @@ function RunFiltersBar({
                         type="button"
                         onClick={() => toggleStatus(s)}
                         className={`rounded-full border px-2.5 py-0.5 text-xs font-semibold uppercase tracking-[0.1em] transition-colors ${filters.statuses.has(s)
-                                ? 'border-primary bg-primary/10 text-primary'
-                                : 'border-border bg-background text-muted hover:border-primary/40'
+                            ? 'border-primary bg-primary/10 text-primary'
+                            : 'border-border bg-background text-muted hover:border-primary/40'
                             }`}
                     >
                         {s}
@@ -160,6 +162,7 @@ function shortId(id: string) {
 export function RunList({ workflowId }: { workflowId: string }) {
     const navigate = useNavigate();
     const { runs, loading, loadingMore, error, hasMore, refetch, loadMore } = useWorkflowRuns(workflowId);
+    const { workflow } = useWorkflow(workflowId);
     const { has } = usePermissions();
     const canCancel = has('workflows:cancel');
     const [cancelError, setCancelError] = useState<string | null>(null);
@@ -188,6 +191,13 @@ export function RunList({ workflowId }: { workflowId: string }) {
 
     return (
         <div className="mx-auto flex w-full max-w-5xl flex-col gap-6">
+            <Breadcrumbs
+                items={[
+                    { label: 'Workflows', to: '/workflows' },
+                    { label: workflow?.name ?? 'Workflow', to: '/workflows/$workflowId', params: { workflowId } },
+                    { label: 'Runs' },
+                ]}
+            />
             <div className="flex flex-wrap items-center justify-between gap-3">
                 <h1 className="font-display text-3xl font-extrabold text-black">Run history</h1>
                 <div className="flex items-center gap-2">

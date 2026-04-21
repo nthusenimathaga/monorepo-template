@@ -6,6 +6,7 @@ import { getApiErrorMessage } from '#/lib/api/core/errors';
 import { ThemedAlert } from '#/features/auth/ui/themed-alert';
 import { RequirePermission } from '#/features/auth/ui/require-permission';
 import { usePermissions } from '#/features/auth/model/use-permissions';
+import { Breadcrumbs } from '#/components/breadcrumbs';
 import type { CollectionRecord, Field, FieldType } from '#/lib/api/types/contracts';
 import { useCollection } from '../model/use-collection';
 import { serializeCollectionForm } from '../lib/field-form';
@@ -94,6 +95,12 @@ export function CollectionDetail({ collectionId }: { collectionId: string }) {
 
     return (
         <div className="mx-auto flex w-full max-w-5xl flex-col gap-6">
+            <Breadcrumbs
+                items={[
+                    { label: 'Collections', to: '/collections' },
+                    { label: collection.name },
+                ]}
+            />
             <Card className="border border-border/80 bg-surface p-5 sm:p-6">
                 <Card.Header className="flex flex-col items-start gap-2 p-0">
                     <Card.Title className="font-display text-3xl font-extrabold text-black">

@@ -4,12 +4,14 @@ import { WorkflowsApi } from '../workflows/workflows-api';
 import { SecretsApi } from '../secrets/secrets-api';
 import { CollectionsApi } from '../collections/collections-api';
 import { TriggersApi } from '../triggers/triggers-api';
+import { TenantSettingsApi } from '../settings/settings-api';
 import { HttpClient, safeJson } from './http';
 import type { TokenStore } from '../session/token-store';
 import { webTokenStore } from '../session/token-store';
 import type {
     ApiRequestOptions,
     AuthUser,
+    AddWhatsappNumberInput,
     Collection,
     CollectionRecord,
     CreateCollectionInput,
@@ -18,13 +20,17 @@ import type {
     ForgotPasswordInput,
     LoginInput,
     MessageResponse,
+    MessagingRateLimitsResponse,
     RegisterInput,
     ResetPasswordInput,
+    TenantIntegrationsResponse,
     TenantSecret,
     TenantContext,
     UpdateCollectionInput,
     UpdateFieldInput,
     UpsertSecretInput,
+    SecretUsageResponse,
+    WhatsappNumber,
     Workflow,
     WorkflowRun,
     WorkflowRunLog,
@@ -43,6 +49,7 @@ export class ApiClient {
     private readonly secretsApi: SecretsApi;
     private readonly collectionsApi: CollectionsApi;
     private readonly triggersApi: TriggersApi;
+    private readonly tenantSettingsApi: TenantSettingsApi;
     private readonly tokenStore: TokenStore;
 
     private accessToken: string | null = null;
@@ -59,6 +66,7 @@ export class ApiClient {
         this.secretsApi = new SecretsApi(authorizedHttp);
         this.collectionsApi = new CollectionsApi(authorizedHttp);
         this.triggersApi = new TriggersApi(authorizedHttp);
+        this.tenantSettingsApi = new TenantSettingsApi(authorizedHttp);
         this.tokenStore = tokenStore;
     }
 
@@ -204,6 +212,10 @@ export class ApiClient {
         return this.secretsApi.deleteSecret(secretKey);
     }
 
+    async listSecretUsages(secretKey: string): Promise<SecretUsageResponse> {
+        return this.secretsApi.listSecretUsages(secretKey);
+    }
+
     // Collections
     async listCollections(opts?: { limit?: number; offset?: number }): Promise<{ collections: Collection[] }> {
         return this.collectionsApi.listCollections(opts);
@@ -282,6 +294,30 @@ export class ApiClient {
 
     async deleteWorkflowTrigger(triggerId: string): Promise<void> {
         return this.triggersApi.deleteTrigger(triggerId);
+    }
+
+    // ---------------------------------------------------------------------------
+    // Tenant settings (Phase 7)
+    // ---------------------------------------------------------------------------
+
+    async listWhatsappNumbers(): Promise<{ numbers: WhatsappNumber[] }> {
+        return this.tenantSettingsApi.listWhatsappNumbers();
+    }
+
+    async addWhatsappNumber(body: AddWhatsappNumberInput): Promise<{ number: WhatsappNumber }> {
+        return this.tenantSettingsApi.addWhatsappNumber(body);
+    }
+
+    async deleteWhatsappNumber(id: string): Promise<{ number: WhatsappNumber }> {
+        return this.tenantSettingsApi.deleteWhatsappNumber(id);
+    }
+
+    async getMessagingRateLimits(): Promise<MessagingRateLimitsResponse> {
+        return this.tenantSettingsApi.getRateLimits();
+    }
+
+    async getTenantIntegrations(): Promise<TenantIntegrationsResponse> {
+        return this.tenantSettingsApi.getIntegrations();
     }
 
     // ---------------------------------------------------------------------------

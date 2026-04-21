@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { Button, Card } from '@heroui/react';
 import { useNavigate } from '@tanstack/react-router';
 import { apiClient } from '#/lib/api/core/client';
@@ -6,8 +6,10 @@ import { getApiErrorMessage } from '#/lib/api/core/errors';
 import type { WorkflowVersion } from '#/lib/api/types/contracts';
 import { ThemedAlert } from '#/features/auth/ui/themed-alert';
 import { usePermissions } from '#/features/auth/model/use-permissions';
+import { Breadcrumbs } from '#/components/breadcrumbs';
 import { useWorkflow } from '../model/use-workflow';
 import { TriggersList } from './triggers-list';
+import { exportDagToJson, importDagFromJson } from '../lib/dag-io';
 
 function versionTone(status: string) {
     if (status === 'published') return 'bg-success/10 text-success border-success/25';
@@ -27,6 +29,9 @@ export function WorkflowDetail({ workflowId }: { workflowId: string }) {
     const [triggering, setTriggering] = useState(false);
     const [publishing, setPublishing] = useState(false);
     const [publishingVersionId, setPublishingVersionId] = useState<string | null>(null);
+    const [importing, setImporting] = useState(false);
+    const [importNotice, setImportNotice] = useState<string | null>(null);
+    const fileInputRef = useRef<HTMLInputElement>(null);
 
     const latestDraft = useMemo<WorkflowVersion | null>(() => {
         const drafts = versions.filter((version) => version.status === 'draft');
@@ -41,6 +46,53 @@ export function WorkflowDetail({ workflowId }: { workflowId: string }) {
         () => [...versions].sort((a, b) => b.version - a.version),
         [versions],
     );
+
+    const latestVersion = sortedVersions[0] ?? null;
+
+    const exportLatestDag = () => {
+        setActionError(null);
+        setImportNotice(null);
+        if (!latestVersion) {
+            setActionError('No version available to export.');
+            return;
+        }
+        try {
+            const json = exportDagToJson(latestVersion.dag);
+            const blob = new Blob([json], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            link.href = url;
+            link.download = `${workflow?.name ?? 'workflow'}-v${latestVersion.version}.json`;
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            URL.revokeObjectURL(url);
+        } catch (err) {
+            setActionError(err instanceof Error ? err.message : 'Unable to export DAG.');
+        }
+    };
+
+    const handleImportFile = async (file: File) => {
+        setActionError(null);
+        setImportNotice(null);
+        setImporting(true);
+        try {
+            const text = await file.text();
+            const result = importDagFromJson(text);
+            if (!result.ok) {
+                setActionError(`Import failed: ${result.error}`);
+                return;
+            }
+            await apiClient.createVersion(workflowId, result.dag);
+            setImportNotice('Imported DAG as a new draft version.');
+            await refetch();
+        } catch (err) {
+            setActionError(getApiErrorMessage(err, 'Unable to import DAG right now.'));
+        } finally {
+            setImporting(false);
+            if (fileInputRef.current) fileInputRef.current.value = '';
+        }
+    };
 
     const triggerLatest = async () => {
         setActionError(null);
@@ -119,6 +171,12 @@ export function WorkflowDetail({ workflowId }: { workflowId: string }) {
 
     return (
         <div className="mx-auto flex w-full max-w-5xl flex-col gap-6">
+            <Breadcrumbs
+                items={[
+                    { label: 'Workflows', to: '/workflows' },
+                    { label: workflow.name },
+                ]}
+            />
             <Card className="border border-border/80 bg-surface p-5 sm:p-6">
                 <Card.Header className="flex flex-col gap-2 p-0">
                     <div className="flex flex-wrap items-center justify-between gap-3">
@@ -166,6 +224,34 @@ export function WorkflowDetail({ workflowId }: { workflowId: string }) {
                             {publishing ? 'Publishing...' : 'Publish latest draft'}
                         </Button>
                     ) : null}
+                    <Button
+                        variant="outline"
+                        onPress={() => exportLatestDag()}
+                        isDisabled={!latestVersion}
+                    >
+                        Export JSON
+                    </Button>
+                    {canCreateVersion ? (
+                        <>
+                            <Button
+                                variant="outline"
+                                onPress={() => fileInputRef.current?.click()}
+                                isDisabled={importing}
+                            >
+                                {importing ? 'Importing...' : 'Import JSON'}
+                            </Button>
+                            <input
+                                ref={fileInputRef}
+                                type="file"
+                                accept="application/json,.json"
+                                className="hidden"
+                                onChange={(event) => {
+                                    const file = event.target.files?.[0];
+                                    if (file) void handleImportFile(file);
+                                }}
+                            />
+                        </>
+                    ) : null}
                     <Button variant="outline" onPress={() => void navigate({ to: '/workflows' })}>
                         Back to list
                     </Button>
@@ -178,6 +264,9 @@ export function WorkflowDetail({ workflowId }: { workflowId: string }) {
                     title="Workflow triggered"
                     description={`Navigating to run ${triggeredRunId}…`}
                 />
+            ) : null}
+            {importNotice ? (
+                <ThemedAlert status="success" title="Import successful" description={importNotice} />
             ) : null}
             {actionError ? <ThemedAlert status="danger" title="Action failed" description={actionError} /> : null}
 

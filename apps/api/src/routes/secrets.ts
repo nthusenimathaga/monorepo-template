@@ -9,7 +9,10 @@ import {
     listTenantSecrets,
     deleteTenantSecret,
 } from '../services/secrets/secrets.service.js';
+import { listSecretUsages } from '../services/secrets/secret-usage.service.js';
 import { logger } from '../config/logger.js';
+
+const SECRET_KEY_PATTERN = /^[a-zA-Z0-9_-]{1,64}$/;
 
 const router: RouterType = Router();
 
@@ -95,6 +98,34 @@ router.delete('/:key', requirePermission('secrets:delete'), async (req, res) => 
     } catch (err) {
         logger.error({ err, tenantId, requestId: req.id }, 'Failed to delete tenant secret');
         res.status(400).json({ error: err instanceof Error ? err.message : 'Failed to delete secret' });
+    }
+});
+
+// GET /:key/usages — workflows (latest published version) that reference
+// this secret key. Used by the web UI to warn before deletion.
+router.get('/:key/usages', requirePermission('secrets:read'), async (req, res) => {
+    const tenantId = requireTenantId(req, res);
+    if (!tenantId) return;
+    if (!req.tenantDb) {
+        res.status(500).json({ error: 'Tenant DB not initialised' });
+        return;
+    }
+    const rawKey = req.params['key'];
+    const key = typeof rawKey === 'string' ? rawKey : '';
+    if (!key || !SECRET_KEY_PATTERN.test(key)) {
+        res.status(400).json({ error: 'Invalid secret key' });
+        return;
+    }
+
+    try {
+        const usages = await listSecretUsages(req.tenantDb, key);
+        res.json({ key, usages });
+    } catch (err) {
+        logger.error(
+            { err, tenantId, secretKey: key, requestId: req.id },
+            'Failed to list secret usages',
+        );
+        res.status(500).json({ error: 'Failed to list secret usages' });
     }
 });
 

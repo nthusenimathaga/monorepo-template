@@ -156,6 +156,26 @@ export interface UpsertSecretInput {
     description?: string;
 }
 
+export interface SecretStepUsage {
+    stepId: string;
+    stepType: string;
+    stepName: string;
+    reason: string;
+}
+
+export interface SecretWorkflowUsage {
+    workflowId: string;
+    workflowName: string;
+    versionId: string;
+    version: number;
+    steps: SecretStepUsage[];
+}
+
+export interface SecretUsageResponse {
+    key: string;
+    usages: SecretWorkflowUsage[];
+}
+
 // --- Collections / Fields / Records ---
 
 export type FieldType = 'text' | 'number' | 'boolean' | 'datetime' | 'json';
@@ -352,3 +372,61 @@ export interface OpsRunStatsResponse {
     rateLimitHits: OpsRateLimitHits;
 }
 
+
+// --- Tenant settings (Phase 7) ---
+
+export type WhatsappProvider = 'cloud_api' | 'infobip';
+export type WhatsappChannelStatus = 'pending' | 'active' | 'disabled' | 'failed';
+
+export interface WhatsappNumber {
+    id: string;
+    provider: WhatsappProvider;
+    wabaId: string | null;
+    phoneNumberId: string;
+    displayNumber: string | null;
+    verifiedName: string | null;
+    qualityRating: string | null;
+    status: WhatsappChannelStatus;
+    lastError: string | null;
+    lastSyncAt: string | null;
+    createdAt: string;
+    updatedAt: string;
+}
+
+export interface AddWhatsappNumberInput {
+    provider: WhatsappProvider;
+    phoneNumberId: string;
+    wabaId?: string;
+    displayNumber?: string;
+    verifiedName?: string;
+    status?: WhatsappChannelStatus;
+}
+
+export interface MessagingRateLimitsResponse {
+    messaging: {
+        scope: string;
+        limitPerWindow: number;
+        windowMs: number;
+        note: string;
+    };
+    overridable: boolean;
+}
+
+export interface TenantIntegrationsResponse {
+    appUrl: string;
+    whatsapp: {
+        enabled: boolean;
+        providers: {
+            cloudApi: {
+                enabled: boolean;
+                verifyUrl: string;
+                eventsUrl: string;
+                graphVersion: string;
+            };
+            infobip: {
+                enabled: boolean;
+                webhookUrl: string;
+            };
+        };
+    };
+}

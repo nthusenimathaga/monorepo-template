@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as DashboardRouteImport } from './routes/dashboard'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as WorkflowsIndexRouteImport } from './routes/workflows/index'
+import { Route as SettingsIndexRouteImport } from './routes/settings/index'
 import { Route as SecretsIndexRouteImport } from './routes/secrets/index'
 import { Route as CollectionsIndexRouteImport } from './routes/collections/index'
 import { Route as AuthResetPasswordRouteImport } from './routes/auth/reset-password'
@@ -40,6 +41,11 @@ const IndexRoute = IndexRouteImport.update({
 const WorkflowsIndexRoute = WorkflowsIndexRouteImport.update({
   id: '/workflows/',
   path: '/workflows/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SettingsIndexRoute = SettingsIndexRouteImport.update({
+  id: '/settings/',
+  path: '/settings/',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SecretsIndexRoute = SecretsIndexRouteImport.update({
@@ -130,6 +136,7 @@ export interface FileRoutesByFullPath {
   '/auth/reset-password': typeof AuthResetPasswordRoute
   '/collections/': typeof CollectionsIndexRoute
   '/secrets/': typeof SecretsIndexRoute
+  '/settings/': typeof SettingsIndexRoute
   '/workflows/': typeof WorkflowsIndexRoute
   '/collections/$collectionId/': typeof CollectionsCollectionIdIndexRoute
   '/workflows/$workflowId/': typeof WorkflowsWorkflowIdIndexRoute
@@ -149,6 +156,7 @@ export interface FileRoutesByTo {
   '/auth/reset-password': typeof AuthResetPasswordRoute
   '/collections': typeof CollectionsIndexRoute
   '/secrets': typeof SecretsIndexRoute
+  '/settings': typeof SettingsIndexRoute
   '/workflows': typeof WorkflowsIndexRoute
   '/collections/$collectionId': typeof CollectionsCollectionIdIndexRoute
   '/workflows/$workflowId': typeof WorkflowsWorkflowIdIndexRoute
@@ -169,6 +177,7 @@ export interface FileRoutesById {
   '/auth/reset-password': typeof AuthResetPasswordRoute
   '/collections/': typeof CollectionsIndexRoute
   '/secrets/': typeof SecretsIndexRoute
+  '/settings/': typeof SettingsIndexRoute
   '/workflows/': typeof WorkflowsIndexRoute
   '/collections/$collectionId/': typeof CollectionsCollectionIdIndexRoute
   '/workflows/$workflowId/': typeof WorkflowsWorkflowIdIndexRoute
@@ -190,6 +199,7 @@ export interface FileRouteTypes {
     | '/auth/reset-password'
     | '/collections/'
     | '/secrets/'
+    | '/settings/'
     | '/workflows/'
     | '/collections/$collectionId/'
     | '/workflows/$workflowId/'
@@ -209,6 +219,7 @@ export interface FileRouteTypes {
     | '/auth/reset-password'
     | '/collections'
     | '/secrets'
+    | '/settings'
     | '/workflows'
     | '/collections/$collectionId'
     | '/workflows/$workflowId'
@@ -228,6 +239,7 @@ export interface FileRouteTypes {
     | '/auth/reset-password'
     | '/collections/'
     | '/secrets/'
+    | '/settings/'
     | '/workflows/'
     | '/collections/$collectionId/'
     | '/workflows/$workflowId/'
@@ -248,6 +260,7 @@ export interface RootRouteChildren {
   AuthResetPasswordRoute: typeof AuthResetPasswordRoute
   CollectionsIndexRoute: typeof CollectionsIndexRoute
   SecretsIndexRoute: typeof SecretsIndexRoute
+  SettingsIndexRoute: typeof SettingsIndexRoute
   WorkflowsIndexRoute: typeof WorkflowsIndexRoute
   CollectionsCollectionIdIndexRoute: typeof CollectionsCollectionIdIndexRoute
   WorkflowsWorkflowIdIndexRoute: typeof WorkflowsWorkflowIdIndexRoute
@@ -280,6 +293,13 @@ declare module '@tanstack/react-router' {
       path: '/workflows'
       fullPath: '/workflows/'
       preLoaderRoute: typeof WorkflowsIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/settings/': {
+      id: '/settings/'
+      path: '/settings'
+      fullPath: '/settings/'
+      preLoaderRoute: typeof SettingsIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/secrets/': {
@@ -392,6 +412,7 @@ const rootRouteChildren: RootRouteChildren = {
   AuthResetPasswordRoute: AuthResetPasswordRoute,
   CollectionsIndexRoute: CollectionsIndexRoute,
   SecretsIndexRoute: SecretsIndexRoute,
+  SettingsIndexRoute: SettingsIndexRoute,
   WorkflowsIndexRoute: WorkflowsIndexRoute,
   CollectionsCollectionIdIndexRoute: CollectionsCollectionIdIndexRoute,
   WorkflowsWorkflowIdIndexRoute: WorkflowsWorkflowIdIndexRoute,

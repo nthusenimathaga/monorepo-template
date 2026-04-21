@@ -5,6 +5,7 @@ import { apiClient } from '#/lib/api/core/client';
 import { ThemedAlert } from '#/features/auth/ui/themed-alert';
 import { RequirePermission } from '#/features/auth/ui/require-permission';
 import { usePermissions } from '#/features/auth/model/use-permissions';
+import { Breadcrumbs } from '#/components/breadcrumbs';
 import { useWorkflows } from '../model/use-workflows';
 
 function statusTone(status: string) {
@@ -24,9 +25,18 @@ export function WorkflowList() {
     const [description, setDescription] = useState('');
     const [submitting, setSubmitting] = useState(false);
     const [actionError, setActionError] = useState<string | null>(null);
+    const [showArchived, setShowArchived] = useState(false);
 
     const sorted = useMemo(
-        () => [...workflows].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)),
+        () =>
+            [...workflows]
+                .filter((workflow) => (showArchived ? true : workflow.status !== 'archived'))
+                .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)),
+        [workflows, showArchived],
+    );
+
+    const archivedCount = useMemo(
+        () => workflows.filter((workflow) => workflow.status === 'archived').length,
         [workflows],
     );
 
@@ -67,6 +77,7 @@ export function WorkflowList() {
 
     return (
         <div className="mx-auto flex w-full max-w-5xl flex-col gap-6">
+            <Breadcrumbs items={[{ label: 'Workflows' }]} />
             <Card className="border border-border/80 bg-surface p-5 sm:p-6">
                 <Card.Header className="flex flex-col items-start gap-2 p-0">
                     <Card.Title className="font-display text-3xl font-extrabold text-black">Workflows</Card.Title>
@@ -122,6 +133,22 @@ export function WorkflowList() {
 
             <Card className="border border-border/80 bg-surface p-5 sm:p-6">
                 <Card.Content className="space-y-4 p-0">
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                        <p className="text-sm font-semibold text-foreground">
+                            {showArchived
+                                ? `All workflows (${workflows.length})`
+                                : `Active workflows (${workflows.length - archivedCount})`}
+                        </p>
+                        <label className="flex items-center gap-2 text-xs font-medium text-muted">
+                            <input
+                                type="checkbox"
+                                className="size-4 rounded border-border/80 bg-background accent-foreground"
+                                checked={showArchived}
+                                onChange={(event) => setShowArchived(event.target.checked)}
+                            />
+                            Show archived{archivedCount > 0 ? ` (${archivedCount})` : ''}
+                        </label>
+                    </div>
                     {loading ? (
                         <p className="text-sm uppercase tracking-[0.14em] text-muted">Loading workflows...</p>
                     ) : sorted.length === 0 ? (
