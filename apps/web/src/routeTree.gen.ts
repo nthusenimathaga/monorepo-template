@@ -25,6 +25,7 @@ import { Route as WorkflowsWorkflowIdVersionsNewRouteImport } from './routes/wor
 import { Route as WorkflowsWorkflowIdTriggersNewRouteImport } from './routes/workflows/$workflowId/triggers/new'
 import { Route as CollectionsCollectionIdFieldsNewRouteImport } from './routes/collections/$collectionId/fields/new'
 import { Route as WorkflowsWorkflowIdRunsRunIdIndexRouteImport } from './routes/workflows/$workflowId/runs/$runId/index'
+import { Route as WorkflowsWorkflowIdTriggersTriggerIdEditRouteImport } from './routes/workflows/$workflowId/triggers/$triggerId/edit'
 
 const DashboardRoute = DashboardRouteImport.update({
   id: '/dashboard',
@@ -113,6 +114,12 @@ const WorkflowsWorkflowIdRunsRunIdIndexRoute =
     path: '/workflows/$workflowId/runs/$runId/',
     getParentRoute: () => rootRouteImport,
   } as any)
+const WorkflowsWorkflowIdTriggersTriggerIdEditRoute =
+  WorkflowsWorkflowIdTriggersTriggerIdEditRouteImport.update({
+    id: '/workflows/$workflowId/triggers/$triggerId/edit',
+    path: '/workflows/$workflowId/triggers/$triggerId/edit',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -130,6 +137,7 @@ export interface FileRoutesByFullPath {
   '/workflows/$workflowId/triggers/new': typeof WorkflowsWorkflowIdTriggersNewRoute
   '/workflows/$workflowId/versions/new': typeof WorkflowsWorkflowIdVersionsNewRoute
   '/workflows/$workflowId/runs/': typeof WorkflowsWorkflowIdRunsIndexRoute
+  '/workflows/$workflowId/triggers/$triggerId/edit': typeof WorkflowsWorkflowIdTriggersTriggerIdEditRoute
   '/workflows/$workflowId/runs/$runId/': typeof WorkflowsWorkflowIdRunsRunIdIndexRoute
 }
 export interface FileRoutesByTo {
@@ -148,6 +156,7 @@ export interface FileRoutesByTo {
   '/workflows/$workflowId/triggers/new': typeof WorkflowsWorkflowIdTriggersNewRoute
   '/workflows/$workflowId/versions/new': typeof WorkflowsWorkflowIdVersionsNewRoute
   '/workflows/$workflowId/runs': typeof WorkflowsWorkflowIdRunsIndexRoute
+  '/workflows/$workflowId/triggers/$triggerId/edit': typeof WorkflowsWorkflowIdTriggersTriggerIdEditRoute
   '/workflows/$workflowId/runs/$runId': typeof WorkflowsWorkflowIdRunsRunIdIndexRoute
 }
 export interface FileRoutesById {
@@ -167,6 +176,7 @@ export interface FileRoutesById {
   '/workflows/$workflowId/triggers/new': typeof WorkflowsWorkflowIdTriggersNewRoute
   '/workflows/$workflowId/versions/new': typeof WorkflowsWorkflowIdVersionsNewRoute
   '/workflows/$workflowId/runs/': typeof WorkflowsWorkflowIdRunsIndexRoute
+  '/workflows/$workflowId/triggers/$triggerId/edit': typeof WorkflowsWorkflowIdTriggersTriggerIdEditRoute
   '/workflows/$workflowId/runs/$runId/': typeof WorkflowsWorkflowIdRunsRunIdIndexRoute
 }
 export interface FileRouteTypes {
@@ -187,6 +197,7 @@ export interface FileRouteTypes {
     | '/workflows/$workflowId/triggers/new'
     | '/workflows/$workflowId/versions/new'
     | '/workflows/$workflowId/runs/'
+    | '/workflows/$workflowId/triggers/$triggerId/edit'
     | '/workflows/$workflowId/runs/$runId/'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -205,6 +216,7 @@ export interface FileRouteTypes {
     | '/workflows/$workflowId/triggers/new'
     | '/workflows/$workflowId/versions/new'
     | '/workflows/$workflowId/runs'
+    | '/workflows/$workflowId/triggers/$triggerId/edit'
     | '/workflows/$workflowId/runs/$runId'
   id:
     | '__root__'
@@ -223,6 +235,7 @@ export interface FileRouteTypes {
     | '/workflows/$workflowId/triggers/new'
     | '/workflows/$workflowId/versions/new'
     | '/workflows/$workflowId/runs/'
+    | '/workflows/$workflowId/triggers/$triggerId/edit'
     | '/workflows/$workflowId/runs/$runId/'
   fileRoutesById: FileRoutesById
 }
@@ -242,6 +255,7 @@ export interface RootRouteChildren {
   WorkflowsWorkflowIdTriggersNewRoute: typeof WorkflowsWorkflowIdTriggersNewRoute
   WorkflowsWorkflowIdVersionsNewRoute: typeof WorkflowsWorkflowIdVersionsNewRoute
   WorkflowsWorkflowIdRunsIndexRoute: typeof WorkflowsWorkflowIdRunsIndexRoute
+  WorkflowsWorkflowIdTriggersTriggerIdEditRoute: typeof WorkflowsWorkflowIdTriggersTriggerIdEditRoute
   WorkflowsWorkflowIdRunsRunIdIndexRoute: typeof WorkflowsWorkflowIdRunsRunIdIndexRoute
 }
 
@@ -359,6 +373,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof WorkflowsWorkflowIdRunsRunIdIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/workflows/$workflowId/triggers/$triggerId/edit': {
+      id: '/workflows/$workflowId/triggers/$triggerId/edit'
+      path: '/workflows/$workflowId/triggers/$triggerId/edit'
+      fullPath: '/workflows/$workflowId/triggers/$triggerId/edit'
+      preLoaderRoute: typeof WorkflowsWorkflowIdTriggersTriggerIdEditRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -378,6 +399,8 @@ const rootRouteChildren: RootRouteChildren = {
   WorkflowsWorkflowIdTriggersNewRoute: WorkflowsWorkflowIdTriggersNewRoute,
   WorkflowsWorkflowIdVersionsNewRoute: WorkflowsWorkflowIdVersionsNewRoute,
   WorkflowsWorkflowIdRunsIndexRoute: WorkflowsWorkflowIdRunsIndexRoute,
+  WorkflowsWorkflowIdTriggersTriggerIdEditRoute:
+    WorkflowsWorkflowIdTriggersTriggerIdEditRoute,
   WorkflowsWorkflowIdRunsRunIdIndexRoute:
     WorkflowsWorkflowIdRunsRunIdIndexRoute,
 }

@@ -3,11 +3,12 @@ import { Button, Card } from '@heroui/react';
 import { useNavigate } from '@tanstack/react-router';
 import { apiClient } from '#/lib/api/core/client';
 import { ApiError, getApiErrorMessage } from '#/lib/api/core/errors';
+import { env } from '#/config/env';
 import { ThemedAlert } from '#/features/auth/ui/themed-alert';
 import { RequirePermission } from '#/features/auth/ui/require-permission';
 import { usePermissions } from '#/features/auth/model/use-permissions';
 import type { WorkflowTrigger } from '#/lib/api/types/contracts';
-import { describeTrigger } from '../lib/trigger-form';
+import { buildWebhookUrl, describeTrigger } from '../lib/trigger-form';
 import { useWorkflowTriggers } from '../model/use-workflow-triggers';
 
 function kindTone(kind: string) {
@@ -32,9 +33,12 @@ export function TriggersList({ workflowId }: { workflowId: string }) {
     const canCreate = has('workflow_triggers:create');
     const canUpdate = has('workflow_triggers:update');
     const canDelete = has('workflow_triggers:delete');
+    const canTrigger = has('workflows:trigger');
 
     const [actionError, setActionError] = useState<string | null>(null);
     const [pendingId, setPendingId] = useState<string | null>(null);
+    const [testingId, setTestingId] = useState<string | null>(null);
+    const [copiedId, setCopiedId] = useState<string | null>(null);
 
     const sorted = useMemo(
         () => [...triggers].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)),
@@ -55,6 +59,34 @@ export function TriggersList({ workflowId }: { workflowId: string }) {
             );
         } finally {
             setPendingId(null);
+        }
+    };
+
+    const testTrigger = async (trigger: WorkflowTrigger) => {
+        setActionError(null);
+        setTestingId(trigger.id);
+        try {
+            const { runId } = await apiClient.triggerWorkflow(workflowId, {});
+            await navigate({
+                to: '/workflows/$workflowId/runs/$runId',
+                params: { workflowId, runId },
+            });
+        } catch (err) {
+            setActionError(getApiErrorMessage(err) ?? 'Unable to start a test run right now.');
+        } finally {
+            setTestingId(null);
+        }
+    };
+
+    const copyWebhookUrl = async (trigger: WorkflowTrigger) => {
+        const url = buildWebhookUrl(env.apiBaseUrl, trigger.webhookPath);
+        if (!url) return;
+        try {
+            await navigator.clipboard.writeText(url);
+            setCopiedId(trigger.id);
+            setTimeout(() => setCopiedId(null), 1500);
+        } catch {
+            // clipboard unavailable — fall back silently
         }
     };
 
@@ -129,6 +161,15 @@ export function TriggersList({ workflowId }: { workflowId: string }) {
                     <ul className="space-y-3">
                         {sorted.map((trigger) => {
                             const busy = pendingId === trigger.id;
+                            const testing = testingId === trigger.id;
+                            const webhookUrl = trigger.triggerType === 'webhook'
+                                ? buildWebhookUrl(env.apiBaseUrl, trigger.webhookPath)
+                                : null;
+                            const copied = copiedId === trigger.id;
+                            const isTestable =
+                                trigger.triggerType === 'manual' ||
+                                trigger.triggerType === 'cron' ||
+                                trigger.triggerType === 'webhook';
                             return (
                                 <li
                                     key={trigger.id}
@@ -144,8 +185,8 @@ export function TriggersList({ workflowId }: { workflowId: string }) {
                                                 </span>
                                                 <span
                                                     className={`inline-flex rounded-full border px-2.5 py-1 text-[11px] font-semibold uppercase tracking-[0.12em] ${trigger.isEnabled
-                                                            ? 'bg-success/10 text-success border-success/25'
-                                                            : 'bg-muted/15 text-muted border-border'
+                                                        ? 'bg-success/10 text-success border-success/25'
+                                                        : 'bg-muted/15 text-muted border-border'
                                                         }`}
                                                 >
                                                     {trigger.isEnabled ? 'enabled' : 'paused'}
@@ -159,16 +200,47 @@ export function TriggersList({ workflowId }: { workflowId: string }) {
                                             <p className="break-all font-mono text-sm text-foreground">
                                                 {describeTrigger(trigger)}
                                             </p>
+                                            {webhookUrl ? (
+                                                <div className="flex flex-wrap items-center gap-2">
+                                                    <code className="break-all font-mono text-xs text-muted">
+                                                        {webhookUrl}
+                                                    </code>
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => void copyWebhookUrl(trigger)}
+                                                        className="rounded border border-border/60 px-2 py-0.5 text-[11px] text-muted hover:bg-muted/10"
+                                                    >
+                                                        {copied ? 'Copied' : 'Copy URL'}
+                                                    </button>
+                                                </div>
+                                            ) : null}
                                             <p className="text-xs text-muted">
                                                 Updated{' '}
                                                 {new Date(trigger.updatedAt).toLocaleString()}
                                             </p>
                                         </div>
-                                        <div className="flex items-center gap-2">
+                                        <div className="flex flex-wrap items-center gap-2">
                                             {canUpdate ? (
                                                 <Button
                                                     variant="outline"
-                                                    isDisabled={busy}
+                                                    isDisabled={busy || testing}
+                                                    onPress={() =>
+                                                        void navigate({
+                                                            to: '/workflows/$workflowId/triggers/$triggerId/edit',
+                                                            params: {
+                                                                workflowId,
+                                                                triggerId: trigger.id,
+                                                            },
+                                                        })
+                                                    }
+                                                >
+                                                    Edit
+                                                </Button>
+                                            ) : null}
+                                            {canUpdate ? (
+                                                <Button
+                                                    variant="outline"
+                                                    isDisabled={busy || testing}
                                                     onPress={() => void toggleEnabled(trigger)}
                                                 >
                                                     {busy
@@ -178,10 +250,19 @@ export function TriggersList({ workflowId }: { workflowId: string }) {
                                                             : 'Resume'}
                                                 </Button>
                                             ) : null}
+                                            {canTrigger && isTestable ? (
+                                                <Button
+                                                    variant="outline"
+                                                    isDisabled={busy || testing}
+                                                    onPress={() => void testTrigger(trigger)}
+                                                >
+                                                    {testing ? 'Starting...' : 'Test'}
+                                                </Button>
+                                            ) : null}
                                             {canDelete ? (
                                                 <Button
                                                     variant="danger"
-                                                    isDisabled={busy}
+                                                    isDisabled={busy || testing}
                                                     onPress={() => void deleteTrigger(trigger)}
                                                 >
                                                     Delete

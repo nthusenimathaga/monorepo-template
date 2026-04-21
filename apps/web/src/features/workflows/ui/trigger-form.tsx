@@ -5,13 +5,15 @@ import { apiClient } from '#/lib/api/core/client';
 import { ApiError, getApiErrorMessage } from '#/lib/api/core/errors';
 import { env } from '#/config/env';
 import { ThemedAlert } from '#/features/auth/ui/themed-alert';
-import type { Collection, Field } from '#/lib/api/types/contracts';
+import type { Collection, Field, WorkflowTrigger } from '#/lib/api/types/contracts';
 import {
     CREATABLE_TRIGGER_TYPES,
     TRIGGER_TYPE_LABELS,
     buildWebhookUrl,
     initialTriggerFormState,
     serializeTriggerForm,
+    serializeTriggerUpdateForm,
+    triggerToFormState,
     type CreatableTriggerType,
     type TriggerFormState,
 } from '../lib/trigger-form';
@@ -19,11 +21,18 @@ import { RuleBuilder } from './rule-builder';
 
 interface TriggerFormProps {
     workflowId: string;
+    /** When provided, the form operates in edit mode. */
+    triggerId?: string;
+    /** Pre-populated existing trigger data for edit mode. */
+    existingTrigger?: WorkflowTrigger;
 }
 
-export function TriggerForm({ workflowId }: TriggerFormProps) {
+export function TriggerForm({ workflowId, triggerId, existingTrigger }: TriggerFormProps) {
+    const isEdit = !!triggerId && !!existingTrigger;
     const navigate = useNavigate();
-    const [state, setState] = useState<TriggerFormState>(initialTriggerFormState('cron'));
+    const [state, setState] = useState<TriggerFormState>(
+        isEdit ? triggerToFormState(existingTrigger) : initialTriggerFormState('cron'),
+    );
     const [submitting, setSubmitting] = useState(false);
     const [formError, setFormError] = useState<string | null>(null);
 
@@ -90,21 +99,33 @@ export function TriggerForm({ workflowId }: TriggerFormProps) {
     );
 
     const handleTypeChange = (next: CreatableTriggerType) => {
+        if (isEdit) return; // type is locked in edit mode
         setState({ ...initialTriggerFormState(next) });
         setFormError(null);
     };
 
     const handleSubmit = async (event: React.FormEvent) => {
         event.preventDefault();
-        const result = serializeTriggerForm(workflowId, state);
-        if (!result.ok) {
-            setFormError(result.error);
-            return;
-        }
         setSubmitting(true);
         setFormError(null);
         try {
-            await apiClient.createWorkflowTrigger(result.payload);
+            if (isEdit) {
+                const result = serializeTriggerUpdateForm(state);
+                if (!result.ok) {
+                    setFormError(result.error);
+                    setSubmitting(false);
+                    return;
+                }
+                await apiClient.updateWorkflowTrigger(triggerId, result.payload);
+            } else {
+                const result = serializeTriggerForm(workflowId, state);
+                if (!result.ok) {
+                    setFormError(result.error);
+                    setSubmitting(false);
+                    return;
+                }
+                await apiClient.createWorkflowTrigger(result.payload);
+            }
             void navigate({
                 to: '/workflows/$workflowId',
                 params: { workflowId },
@@ -115,7 +136,12 @@ export function TriggerForm({ workflowId }: TriggerFormProps) {
             } else if (err instanceof ApiError && err.code === 'COLLECTION_NOT_FOUND') {
                 setFormError('The selected collection no longer exists.');
             } else {
-                setFormError(getApiErrorMessage(err) ?? 'Unable to create trigger right now.');
+                setFormError(
+                    getApiErrorMessage(err) ??
+                    (isEdit
+                        ? 'Unable to update trigger right now.'
+                        : 'Unable to create trigger right now.'),
+                );
             }
         } finally {
             setSubmitting(false);
@@ -127,11 +153,12 @@ export function TriggerForm({ workflowId }: TriggerFormProps) {
             <Card className="border border-border/80 bg-surface p-5 sm:p-6">
                 <Card.Header className="flex flex-col items-start gap-2 p-0">
                     <Card.Title className="font-display text-3xl font-extrabold text-black">
-                        New trigger
+                        {isEdit ? 'Edit trigger' : 'New trigger'}
                     </Card.Title>
                     <Card.Description className="text-sm text-muted">
-                        Triggers tell the workflow engine when to start a run — on a schedule,
-                        when an external system calls in, or when a record changes.
+                        {isEdit
+                            ? 'Update the trigger configuration. Trigger type, webhook path, and collection cannot be changed after creation.'
+                            : 'Triggers tell the workflow engine when to start a run — on a schedule, when an external system calls in, or when a record changes.'}
                     </Card.Description>
                 </Card.Header>
                 <Card.Content className="mt-5 p-0">
@@ -143,20 +170,26 @@ export function TriggerForm({ workflowId }: TriggerFormProps) {
                             >
                                 Trigger type
                             </label>
-                            <select
-                                id="trigger-type"
-                                className="h-11 rounded-lg border border-border/90 bg-background px-3 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary/40"
-                                value={state.triggerType}
-                                onChange={(e) =>
-                                    handleTypeChange(e.target.value as CreatableTriggerType)
-                                }
-                            >
-                                {CREATABLE_TRIGGER_TYPES.map((type) => (
-                                    <option key={type} value={type}>
-                                        {TRIGGER_TYPE_LABELS[type]}
-                                    </option>
-                                ))}
-                            </select>
+                            {isEdit ? (
+                                <p className="flex h-11 items-center rounded-lg border border-border/60 bg-muted/10 px-3 text-sm text-muted">
+                                    {TRIGGER_TYPE_LABELS[state.triggerType] ?? state.triggerType}
+                                </p>
+                            ) : (
+                                <select
+                                    id="trigger-type"
+                                    className="h-11 rounded-lg border border-border/90 bg-background px-3 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary/40"
+                                    value={state.triggerType}
+                                    onChange={(e) =>
+                                        handleTypeChange(e.target.value as CreatableTriggerType)
+                                    }
+                                >
+                                    {CREATABLE_TRIGGER_TYPES.map((type) => (
+                                        <option key={type} value={type}>
+                                            {TRIGGER_TYPE_LABELS[type]}
+                                        </option>
+                                    ))}
+                                </select>
+                            )}
                         </div>
 
                         <label className="flex items-center gap-2 text-sm text-foreground">
@@ -180,6 +213,7 @@ export function TriggerForm({ workflowId }: TriggerFormProps) {
                                 state={state}
                                 setState={setState}
                                 previewUrl={webhookPreview}
+                                isEdit={isEdit}
                             />
                         ) : null}
 
@@ -217,7 +251,13 @@ export function TriggerForm({ workflowId }: TriggerFormProps) {
                                 Cancel
                             </Button>
                             <Button type="submit" variant="primary" isDisabled={submitting}>
-                                {submitting ? 'Creating...' : 'Create trigger'}
+                                {submitting
+                                    ? isEdit
+                                        ? 'Saving...'
+                                        : 'Creating...'
+                                    : isEdit
+                                        ? 'Save changes'
+                                        : 'Create trigger'}
                             </Button>
                         </div>
                     </form>
@@ -257,10 +297,12 @@ function WebhookFields({
     state,
     setState,
     previewUrl,
+    isEdit = false,
 }: {
     state: TriggerFormState;
     setState: (s: TriggerFormState) => void;
     previewUrl: string | null;
+    isEdit?: boolean;
 }) {
     const [copied, setCopied] = useState(false);
     const copy = async () => {
@@ -276,23 +318,32 @@ function WebhookFields({
 
     return (
         <div className="flex flex-col gap-4">
-            <TextField variant="secondary" isRequired>
-                <Label className="text-sm font-semibold text-foreground">Webhook path</Label>
-                <Input
-                    className="h-11 border-border/90 bg-background font-mono"
-                    placeholder="stripe-events"
-                    value={state.webhookPath}
-                    onChange={(e) =>
-                        setState({
-                            ...state,
-                            webhookPath: e.target.value.toLowerCase(),
-                        })
-                    }
-                />
-                <p className="mt-1 text-xs text-muted">
-                    Lowercase letters, digits, <code>_</code> and <code>-</code> only. 3–100 characters.
-                </p>
-            </TextField>
+            <div className="flex flex-col gap-1.5">
+                <label className="text-sm font-semibold text-foreground">Webhook path</label>
+                {isEdit ? (
+                    <p className="flex h-11 items-center rounded-lg border border-border/60 bg-muted/10 px-3 font-mono text-sm text-muted">
+                        {state.webhookPath}
+                    </p>
+                ) : (
+                    <TextField variant="secondary" isRequired>
+                        <Label className="text-sm font-semibold text-foreground">Webhook path</Label>
+                        <Input
+                            className="h-11 border-border/90 bg-background font-mono"
+                            placeholder="stripe-events"
+                            value={state.webhookPath}
+                            onChange={(e) =>
+                                setState({
+                                    ...state,
+                                    webhookPath: e.target.value.toLowerCase(),
+                                })
+                            }
+                        />
+                        <p className="mt-1 text-xs text-muted">
+                            Lowercase letters, digits, <code>_</code> and <code>-</code> only. 3–100 characters.
+                        </p>
+                    </TextField>
+                )}
+            </div>
 
             {previewUrl ? (
                 <div className="flex flex-wrap items-center gap-3 rounded-xl border border-border/80 bg-background p-3 text-sm">

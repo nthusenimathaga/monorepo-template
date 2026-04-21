@@ -2,7 +2,9 @@ import type {
     TriggerFilter,
     TriggerFilterOperator,
     TriggerFilterRule,
+    WorkflowTrigger,
     WorkflowTriggerCreateInput,
+    WorkflowTriggerUpdateInput,
 } from '#/lib/api/types/contracts';
 
 /**
@@ -302,4 +304,92 @@ export function buildWebhookUrl(apiBaseUrl: string, webhookPath: string | null):
     if (!webhookPath) return null;
     const base = apiBaseUrl.replace(/\/$/, '');
     return `${base}/webhooks/${webhookPath}`;
+}
+
+/**
+ * Convert an existing `WorkflowTrigger` back into a `TriggerFormState` so
+ * the edit form can be pre-populated. Fields that are not editable
+ * (webhookPath, collectionId, triggerType) are still loaded so they can be
+ * displayed as read-only.
+ */
+export function triggerToFormState(trigger: WorkflowTrigger): TriggerFormState {
+    // Map server types that share a form (e.g. 'cron' is the creatable key for
+    // scheduled triggers) to a valid CreatableTriggerType.
+    const type: CreatableTriggerType =
+        (CREATABLE_TRIGGER_TYPES as ReadonlyArray<string>).includes(trigger.triggerType)
+            ? (trigger.triggerType as CreatableTriggerType)
+            : 'cron';
+
+    const filterRules: FilterRuleDraft[] =
+        trigger.fieldFilter?.rules.map((r) => ({
+            field: r.field,
+            op: r.op,
+            valueText:
+                r.value === undefined || r.value === null
+                    ? ''
+                    : Array.isArray(r.value)
+                        ? (r.value as unknown[]).join(', ')
+                        : String(r.value),
+        })) ?? [];
+
+    return {
+        triggerType: type,
+        isEnabled: trigger.isEnabled,
+        scheduleExpression: trigger.scheduleExpression ?? '',
+        webhookPath: trigger.webhookPath ?? '',
+        secretKeyRef: trigger.secretKeyRef ?? '',
+        collectionId: trigger.collectionId ?? '',
+        filterMatch: trigger.fieldFilter?.match ?? 'all',
+        filterRules,
+    };
+}
+
+export type TriggerUpdateFormResult =
+    | { ok: true; payload: WorkflowTriggerUpdateInput }
+    | { ok: false; error: string; field?: keyof TriggerFormState };
+
+/**
+ * Validate and coerce a `TriggerFormState` into the payload accepted by
+ * `updateWorkflowTriggerSchema`. Only `isEnabled`, `scheduleExpression`,
+ * `fieldFilter`, and `secretKeyRef` can be changed on an existing trigger.
+ */
+export function serializeTriggerUpdateForm(state: TriggerFormState): TriggerUpdateFormResult {
+    const base: WorkflowTriggerUpdateInput = { isEnabled: state.isEnabled };
+
+    if (state.triggerType === 'cron') {
+        const expr = state.scheduleExpression.trim();
+        if (expr === '') {
+            return {
+                ok: false,
+                error: 'Scheduled triggers need a rate(), cron() or at() expression.',
+                field: 'scheduleExpression',
+            };
+        }
+        if (!SCHEDULE_EXPRESSION_REGEX.test(expr)) {
+            return {
+                ok: false,
+                error: 'Schedule expression must be rate(...), cron(...) or at(...).',
+                field: 'scheduleExpression',
+            };
+        }
+        return { ok: true, payload: { ...base, scheduleExpression: expr } };
+    }
+
+    if (state.triggerType === 'webhook') {
+        const secret = state.secretKeyRef.trim();
+        return {
+            ok: true,
+            payload: { ...base, secretKeyRef: secret || null },
+        };
+    }
+
+    // record_created / record_updated
+    const filter = serializeFilter(state);
+    if (!filter.ok) {
+        return { ok: false, error: filter.error, field: 'filterRules' };
+    }
+    return {
+        ok: true,
+        payload: { ...base, fieldFilter: filter.filter ?? null },
+    };
 }
