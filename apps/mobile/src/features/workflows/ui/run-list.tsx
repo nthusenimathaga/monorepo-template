@@ -1,7 +1,5 @@
-import { useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, Text, View } from 'react-native';
 import { Button } from 'heroui-native';
-import { apiClient } from '../../lib/api/core/client';
 import type { RunStatus, WorkflowRun } from '../../lib/api/types/contracts';
 import { useWorkflowRuns } from '../model/use-workflow-runs';
 
@@ -37,23 +35,12 @@ type Props = {
     onBack: () => void;
 };
 
+/**
+ * Read-only list of runs for a workflow. Cancel actions live on the run
+ * detail screen (web) — mobile stays monitoring-only.
+ */
 export function RunList({ workflowId, onSelectRun, onBack }: Props) {
     const { runs, loading, error, refetch } = useWorkflowRuns(workflowId);
-    const [cancelError, setCancelError] = useState<string | null>(null);
-    const [cancellingId, setCancellingId] = useState<string | null>(null);
-
-    const handleCancel = async (runId: string) => {
-        setCancelError(null);
-        setCancellingId(runId);
-        try {
-            await apiClient.cancelRun(runId);
-            await refetch();
-        } catch {
-            setCancelError('Unable to cancel this run. Please try again.');
-        } finally {
-            setCancellingId(null);
-        }
-    };
 
     if (loading) {
         return (
@@ -78,12 +65,6 @@ export function RunList({ workflowId, onSelectRun, onBack }: Props) {
                 </View>
             )}
 
-            {cancelError && (
-                <View className="mx-5 mt-4 rounded-lg border border-danger/25 bg-danger/10 px-4 py-3">
-                    <Text className="text-xs text-danger">{cancelError}</Text>
-                </View>
-            )}
-
             {!error && runs.length === 0 && (
                 <View className="flex-1 items-center justify-center px-5">
                     <Text className="text-sm text-muted">No runs yet. Trigger the workflow to start one.</Text>
@@ -99,6 +80,8 @@ export function RunList({ workflowId, onSelectRun, onBack }: Props) {
                 renderItem={({ item }: { item: WorkflowRun }) => (
                     <Pressable
                         onPress={() => onSelectRun(item.id)}
+                        accessibilityRole="button"
+                        accessibilityLabel={`Open run ${item.id.slice(0, 8)}`}
                         className="rounded-xl border border-border/80 bg-surface p-4 active:opacity-70"
                     >
                         <View className="flex-row items-center justify-between gap-3">
@@ -116,18 +99,6 @@ export function RunList({ workflowId, onSelectRun, onBack }: Props) {
                                 {formatDuration(item.startedAt, item.completedAt)}
                             </Text>
                         </View>
-                        {(item.status === 'running' || item.status === 'pending') && (
-                            <View className="mt-3">
-                                <Button
-                                    variant="outline"
-                                    size="sm"
-                                    isDisabled={cancellingId !== null}
-                                    onPress={(e) => { e.stopPropagation?.(); void handleCancel(item.id); }}
-                                >
-                                    {cancellingId === item.id ? 'Cancelling...' : 'Cancel'}
-                                </Button>
-                            </View>
-                        )}
                     </Pressable>
                 )}
             />

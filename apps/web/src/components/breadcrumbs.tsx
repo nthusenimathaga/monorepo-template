@@ -1,6 +1,5 @@
 import { Link } from '@tanstack/react-router';
 import { ChevronRight } from 'lucide-react';
-import type { ComponentProps } from 'react';
 
 /**
  * Controlled breadcrumb component.
@@ -11,16 +10,14 @@ import type { ComponentProps } from 'react';
  * router match tree.
  */
 
-type LinkProps = ComponentProps<typeof Link>;
-
 export interface BreadcrumbItem {
     label: string;
     /** Target route. Omit on the last item to render it as the current page. */
-    to?: LinkProps['to'];
-    /** Params passed through to the TanStack Router `<Link />`. */
-    params?: LinkProps['params'];
-    /** Search params passed through to the TanStack Router `<Link />`. */
-    search?: LinkProps['search'];
+    to?: string;
+    /** Path params object passed through to the TanStack Router `<Link />`. */
+    params?: Record<string, string>;
+    /** Search params object passed through to the TanStack Router `<Link />`. */
+    search?: Record<string, unknown>;
 }
 
 export function Breadcrumbs({ items }: { items: BreadcrumbItem[] }) {
@@ -45,7 +42,11 @@ export function Breadcrumbs({ items }: { items: BreadcrumbItem[] }) {
                                 </span>
                             ) : (
                                 <Link
-                                    to={item.to}
+                                    // Cast is required because TanStack Router's `<Link />`
+                                    // has highly specific per-route param/search types;
+                                    // the controlled breadcrumb API accepts the generic
+                                    // shape and lets the consumer ensure correctness.
+                                    to={item.to as never}
                                     params={item.params as never}
                                     search={item.search as never}
                                     className="transition-colors hover:text-foreground"

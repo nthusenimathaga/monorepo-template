@@ -16,7 +16,7 @@ export default function WorkflowsScreen() {
         <View className="flex-1 bg-background" style={{ paddingTop: insets.top }}>
             <WorkflowList
                 onSelectWorkflow={(workflowId) =>
-                    router.push(`/workflows/${workflowId}/runs`)
+                    router.push(`/workflows/${workflowId}`)
                 }
             />
         </View>

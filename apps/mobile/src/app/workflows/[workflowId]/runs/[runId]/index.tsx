@@ -140,8 +140,6 @@ export default function RunDetailScreen() {
     const [loading, setLoading] = useState(true);
     const [refreshing, setRefreshing] = useState(false);
     const [error, setError] = useState<string | null>(null);
-    const [actionError, setActionError] = useState<string | null>(null);
-    const [cancelling, setCancelling] = useState(false);
 
     const requestIdRef = useRef(0);
 
@@ -192,20 +190,6 @@ export default function RunDetailScreen() {
         setRefreshing(false);
     }, [fetchRun]);
 
-    const handleCancel = useCallback(async () => {
-        if (!run) return;
-        setActionError(null);
-        setCancelling(true);
-        try {
-            await apiClient.cancelRun(run.id);
-            await fetchRun(true);
-        } catch {
-            setActionError('Unable to cancel this run. Please try again.');
-        } finally {
-            setCancelling(false);
-        }
-    }, [fetchRun, run]);
-
     if (status === 'loading') return null;
     if (status !== 'authenticated') return <Redirect href="/login" />;
 
@@ -252,22 +236,6 @@ export default function RunDetailScreen() {
                             </View>
                         ))}
                     </View>
-
-                    {actionError ? (
-                        <View className="rounded-lg border border-danger/25 bg-danger/10 px-4 py-3">
-                            <Text className="text-xs text-danger">{actionError}</Text>
-                        </View>
-                    ) : null}
-
-                    {ACTIVE_STATUSES.has(run.status) ? (
-                        <Button
-                            variant="outline"
-                            isDisabled={cancelling}
-                            onPress={() => void handleCancel()}
-                        >
-                            {cancelling ? 'Cancelling...' : 'Cancel run'}
-                        </Button>
-                    ) : null}
 
                     <View className="gap-2">
                         <Text className="text-xs font-semibold uppercase tracking-[1.5px] text-muted">
