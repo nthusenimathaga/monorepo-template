@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Button, Card, Input, Label, TextField } from '@heroui/react'
+import { Button, Card, Input, Label, Modal, TextField } from '@heroui/react'
 import { useNavigate } from '@tanstack/react-router'
 import { apiClient } from '#/lib/api/core/client'
 import { getApiErrorMessage } from '#/lib/api/core/errors'
@@ -29,6 +29,7 @@ export function CollectionDetail({ collectionId }: { collectionId: string }) {
     const [saving, setSaving] = useState(false)
     const [savedAt, setSavedAt] = useState<string | null>(null)
     const [actionError, setActionError] = useState<string | null>(null)
+    const [deleteTableOpen, setDeleteTableOpen] = useState(false)
 
     useEffect(() => {
         if (collection) {
@@ -62,17 +63,15 @@ export function CollectionDetail({ collectionId }: { collectionId: string }) {
     }
 
     const removeCollection = async () => {
-        if (
-            !window.confirm(
-                'Deleting this table will delete all of its fields and records. Continue?',
-            )
-        ) {
-            return
-        }
+        setDeleteTableOpen(true)
+    }
+
+    const confirmRemoveCollection = async () => {
         setActionError(null)
         try {
             await apiClient.deleteCollection(collectionId)
             void navigate({ to: '/tables' })
+            setDeleteTableOpen(false)
         } catch (err) {
             setActionError(getApiErrorMessage(err) ?? 'Unable to delete table.')
         }
@@ -181,6 +180,36 @@ export function CollectionDetail({ collectionId }: { collectionId: string }) {
             />
 
             <RecordsPreview collectionId={collectionId} fields={fields} />
+
+            <Modal>
+                <Modal.Backdrop
+                    isOpen={deleteTableOpen}
+                    onOpenChange={setDeleteTableOpen}
+                    variant="blur"
+                >
+                    <Modal.Container size="md" scroll="inside">
+                        <Modal.Dialog aria-label="Delete table confirmation">
+                            <Modal.CloseTrigger />
+                            <Modal.Header>
+                                <Modal.Heading>Delete table?</Modal.Heading>
+                            </Modal.Header>
+                            <Modal.Body className="relative overflow-visible">
+                                <p className="text-sm text-muted">
+                                    Deleting this table will delete all of its fields and records.
+                                </p>
+                            </Modal.Body>
+                            <Modal.Footer>
+                                <Button variant="secondary" slot="close">
+                                    Cancel
+                                </Button>
+                                <Button variant="danger" onPress={() => void confirmRemoveCollection()}>
+                                    Delete
+                                </Button>
+                            </Modal.Footer>
+                        </Modal.Dialog>
+                    </Modal.Container>
+                </Modal.Backdrop>
+            </Modal>
         </div>
     )
 }
@@ -199,6 +228,7 @@ function FieldsCard({
     const canUpdate = has('collections:update')
     const [actionError, setActionError] = useState<string | null>(null)
     const [pendingId, setPendingId] = useState<string | null>(null)
+    const [deleteField, setDeleteField] = useState<Field | null>(null)
 
     const toggleRequired = async (field: Field) => {
         setPendingId(field.id)
@@ -216,12 +246,17 @@ function FieldsCard({
     }
 
     const removeField = async (field: Field) => {
-        if (!window.confirm(`Delete field "${field.name}"?`)) return
+        setDeleteField(field)
+    }
+
+    const confirmRemoveField = async () => {
+        if (!deleteField) return
         setPendingId(field.id)
         setActionError(null)
         try {
-            await apiClient.deleteField(collectionId, field.id)
+            await apiClient.deleteField(collectionId, deleteField.id)
             onChange()
+            setDeleteField(null)
         } catch (err) {
             setActionError(getApiErrorMessage(err) ?? 'Unable to delete field.')
         } finally {
@@ -329,6 +364,38 @@ function FieldsCard({
                     </div>
                 )}
             </Card.Content>
+
+            <Modal>
+                <Modal.Backdrop
+                    isOpen={deleteField !== null}
+                    onOpenChange={(isOpen) => {
+                        if (!isOpen) setDeleteField(null)
+                    }}
+                    variant="blur"
+                >
+                    <Modal.Container size="md" scroll="inside">
+                        <Modal.Dialog aria-label="Delete field confirmation">
+                            <Modal.CloseTrigger />
+                            <Modal.Header>
+                                <Modal.Heading>Delete field?</Modal.Heading>
+                            </Modal.Header>
+                            <Modal.Body className="relative overflow-visible">
+                                <p className="text-sm text-muted">
+                                    {deleteField ? `Delete field "${deleteField.name}"?` : 'Delete this field?'}
+                                </p>
+                            </Modal.Body>
+                            <Modal.Footer>
+                                <Button variant="secondary" slot="close">
+                                    Cancel
+                                </Button>
+                                <Button variant="danger" onPress={() => void confirmRemoveField()}>
+                                    Delete
+                                </Button>
+                            </Modal.Footer>
+                        </Modal.Dialog>
+                    </Modal.Container>
+                </Modal.Backdrop>
+            </Modal>
         </Card>
     )
 }

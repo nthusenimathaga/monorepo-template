@@ -153,7 +153,7 @@ export function TablesSpreadsheet({
 
     if (!table) {
         return (
-            <section className="grid min-h-[620px] place-items-center bg-background p-8 text-center">
+            <section className="grid h-full min-h-0 place-items-center bg-background p-8 text-center">
                 <div className="max-w-sm space-y-2">
                     <h2 className="text-xl font-semibold text-foreground">Select a table</h2>
                     <p className="text-sm leading-6 text-muted">
@@ -165,13 +165,13 @@ export function TablesSpreadsheet({
     }
 
     return (
-        <section className="flex min-h-[620px] min-w-0 flex-col bg-background">
+        <section className="flex h-full min-h-0 min-w-0 flex-col overflow-hidden bg-background">
             <div className="flex min-h-[72px] flex-wrap items-center justify-between gap-3 border-b border-border bg-surface px-5 py-4">
-                <div className="min-w-0">
+                <div className="min-w-1 flex flex-row items-center gap-3">
                     <h1 className="truncate font-display text-2xl font-extrabold text-foreground">
                         {table.name}
                     </h1>
-                    <p className="text-sm text-muted">
+                    <p className="shrink-0 text-sm text-muted">
                         {records.length} {records.length === 1 ? 'record' : 'records'}
                     </p>
                 </div>
@@ -239,11 +239,11 @@ export function TablesSpreadsheet({
                                     </p>
                                 </div>
                             </Modal.Header>
-                            <Modal.Body className="space-y-3 p-6">
+                            <Modal.Body className="relative overflow-visible space-y-3">
                                 <div className="flex min-w-48 flex-col gap-1">
                                     <Label className="text-xs font-semibold text-muted">Field name</Label>
                                     <Input
-                                        className="h-10 border-border/90 bg-background"
+                                        className="h-10 w-full border-border/90 bg-background"
                                         disabled={!canUpdateColumns || addingField}
                                         placeholder="email"
                                         value={fieldName}

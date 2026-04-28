@@ -103,9 +103,9 @@ export function IntegrationModal({
             setDeleteState((current) =>
                 current
                     ? {
-                          ...current,
-                          error: 'Unable to delete this credential right now.',
-                      }
+                        ...current,
+                        error: 'Unable to delete this credential right now.',
+                    }
                     : current,
             )
         } finally {
@@ -129,7 +129,7 @@ export function IntegrationModal({
                                 </p>
                             </div>
                         </Modal.Header>
-                        <Modal.Body className="flex flex-col gap-5 p-6">
+                        <Modal.Body className="relative flex flex-col gap-5 overflow-visible">
                             {integration ? (
                                 <>
                                     {formError ? (
@@ -158,7 +158,7 @@ export function IntegrationModal({
                                                     value={keyInput}
                                                     onChange={(event) => setKeyInput(event.target.value)}
                                                     placeholder={integration.provider.suggestedKey}
-                                                    className="rounded-xl border border-border/80 bg-background px-3 py-2 text-sm text-foreground outline-none ring-0 transition focus:border-primary/40"
+                                                    className="w-full rounded-xl border border-border/80 bg-background px-3 py-2 text-sm text-foreground outline-none ring-0 transition focus:border-primary/40"
                                                 />
                                             </label>
                                             <label className="flex flex-col gap-1.5 text-sm text-foreground md:col-span-2">
@@ -171,7 +171,7 @@ export function IntegrationModal({
                                                     onChange={(event) => setValueInput(event.target.value)}
                                                     placeholder="••••••••"
                                                     autoComplete="new-password"
-                                                    className="rounded-xl border border-border/80 bg-background px-3 py-2 text-sm text-foreground outline-none ring-0 transition focus:border-primary/40"
+                                                    className="w-full rounded-xl border border-border/80 bg-background px-3 py-2 text-sm text-foreground outline-none ring-0 transition focus:border-primary/40"
                                                 />
                                             </label>
                                             <label className="flex flex-col gap-1.5 text-sm text-foreground md:col-span-2">
@@ -182,7 +182,7 @@ export function IntegrationModal({
                                                     value={descriptionInput}
                                                     onChange={(event) => setDescriptionInput(event.target.value)}
                                                     placeholder="Optional note for your team"
-                                                    className="rounded-xl border border-border/80 bg-background px-3 py-2 text-sm text-foreground outline-none ring-0 transition focus:border-primary/40"
+                                                    className="w-full rounded-xl border border-border/80 bg-background px-3 py-2 text-sm text-foreground outline-none ring-0 transition focus:border-primary/40"
                                                 />
                                             </label>
                                         </Card.Content>

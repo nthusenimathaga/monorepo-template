@@ -12,7 +12,7 @@ function TableDetailPage() {
 
     return (
         <AuthedRoute perm="collections:read">
-            <DashboardLayout>
+            <DashboardLayout noPadding>
                 <TablesPage selectedTableId={tableId} />
             </DashboardLayout>
         </AuthedRoute>

@@ -314,10 +314,10 @@ export function AutomationsListPage() {
                                     </p>
                                 </div>
                             </Modal.Header>
-                            <Modal.Body className="space-y-3 p-6">
+                            <Modal.Body className="relative overflow-visible space-y-3">
                                 <Input
                                     aria-label="Automation name"
-                                    className="h-11 border-border/90 bg-background"
+                                    className="h-11 w-full border-border/90 bg-background"
                                     placeholder="Weekly Intake Review"
                                     value={name}
                                     onChange={(event) => {
@@ -327,7 +327,7 @@ export function AutomationsListPage() {
                                 />
                                 <Input
                                     aria-label="Automation description"
-                                    className="h-11 border-border/90 bg-background"
+                                    className="h-11 w-full border-border/90 bg-background"
                                     placeholder="Processes new intake submissions"
                                     value={description}
                                     onChange={(event) => {

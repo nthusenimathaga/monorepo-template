@@ -8,7 +8,7 @@ export const Route = createFileRoute('/tables/')({ component: TablesRoutePage })
 function TablesRoutePage() {
     return (
         <AuthedRoute perm="collections:read">
-            <DashboardLayout>
+            <DashboardLayout noPadding>
                 <TablesPage />
             </DashboardLayout>
         </AuthedRoute>

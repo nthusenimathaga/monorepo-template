@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Button, Card } from '@heroui/react';
+import { Button, Card, Modal } from '@heroui/react';
 import { apiClient } from '#/lib/api/core/client';
 import { ThemedAlert } from '#/features/auth/ui/themed-alert';
 import { usePermissions } from '#/features/auth/model/use-permissions';
@@ -55,6 +55,7 @@ function WhatsappNumbersSection() {
 
     const [deleteError, setDeleteError] = useState<string | null>(null);
     const [deletingId, setDeletingId] = useState<string | null>(null);
+    const [deleteTarget, setDeleteTarget] = useState<{ id: string; phoneNumberId: string } | null>(null);
 
     const resetForm = () => {
         setProvider('cloud_api');
@@ -102,6 +103,12 @@ function WhatsappNumbersSection() {
         } finally {
             setDeletingId(null);
         }
+    };
+
+    const confirmDelete = async () => {
+        if (!deleteTarget) return;
+        await handleDelete(deleteTarget.id);
+        setDeleteTarget(null);
     };
 
     return (
@@ -298,15 +305,12 @@ function WhatsappNumbersSection() {
                                                     size="sm"
                                                     isLoading={deletingId === n.id}
                                                     isDisabled={deletingId !== null}
-                                                    onPress={() => {
-                                                        if (
-                                                            window.confirm(
-                                                                `Remove WhatsApp number ${n.phoneNumberId}? Inbound webhooks for this number will stop routing to this tenant.`,
-                                                            )
-                                                        ) {
-                                                            void handleDelete(n.id);
-                                                        }
-                                                    }}
+                                                    onPress={() =>
+                                                        setDeleteTarget({
+                                                            id: n.id,
+                                                            phoneNumberId: n.phoneNumberId,
+                                                        })
+                                                    }
                                                 >
                                                     Delete
                                                 </Button>
@@ -319,6 +323,40 @@ function WhatsappNumbersSection() {
                     </div>
                 </Card>
             ) : null}
+
+            <Modal>
+                <Modal.Backdrop
+                    isOpen={deleteTarget !== null}
+                    onOpenChange={(isOpen) => {
+                        if (!isOpen) setDeleteTarget(null);
+                    }}
+                    variant="blur"
+                >
+                    <Modal.Container size="md" scroll="inside">
+                        <Modal.Dialog aria-label="Delete WhatsApp number confirmation">
+                            <Modal.CloseTrigger />
+                            <Modal.Header>
+                                <Modal.Heading>Remove WhatsApp number?</Modal.Heading>
+                            </Modal.Header>
+                            <Modal.Body className="relative overflow-visible">
+                                <p className="text-sm text-muted">
+                                    {deleteTarget
+                                        ? `Remove WhatsApp number ${deleteTarget.phoneNumberId}? Inbound webhooks for this number will stop routing to this tenant.`
+                                        : 'Remove this WhatsApp number?'}
+                                </p>
+                            </Modal.Body>
+                            <Modal.Footer>
+                                <Button variant="secondary" slot="close">
+                                    Cancel
+                                </Button>
+                                <Button variant="danger" onPress={() => void confirmDelete()}>
+                                    Delete
+                                </Button>
+                            </Modal.Footer>
+                        </Modal.Dialog>
+                    </Modal.Container>
+                </Modal.Backdrop>
+            </Modal>
         </section>
     );
 }

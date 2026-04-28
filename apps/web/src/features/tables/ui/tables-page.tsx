@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Card } from '@heroui/react'
+import { Button, Card, Input, Modal } from '@heroui/react'
 import { useNavigate } from '@tanstack/react-router'
 import { ThemedAlert } from '#/features/auth/ui/themed-alert'
 import { usePermissions } from '#/features/auth/model/use-permissions'
@@ -29,6 +29,9 @@ export function TablesPage({ selectedTableId }: TablesPageProps) {
         useTables()
     const [activeTableId, setActiveTableId] = useState(selectedTableId)
     const [actionError, setActionError] = useState<string | null>(null)
+    const [renameTableId, setRenameTableId] = useState<string | null>(null)
+    const [renameName, setRenameName] = useState('')
+    const [deleteTableId, setDeleteTableId] = useState<string | null>(null)
 
     useEffect(() => {
         if (selectedTableId) setActiveTableId(selectedTableId)
@@ -75,7 +78,14 @@ export function TablesPage({ selectedTableId }: TablesPageProps) {
 
     const renameTable = async (tableId: string) => {
         const current = tables.find((tableSummary) => tableSummary.id === tableId)
-        const nextName = window.prompt('Rename table', current?.name ?? '')
+        setRenameTableId(tableId)
+        setRenameName(current?.name ?? '')
+    }
+
+    const submitRenameTable = async () => {
+        if (!renameTableId) return
+        const current = tables.find((tableSummary) => tableSummary.id === renameTableId)
+        const nextName = renameName.trim()
         if (!nextName) return
 
         const result = serializeCollectionForm({
@@ -89,30 +99,34 @@ export function TablesPage({ selectedTableId }: TablesPageProps) {
 
         setActionError(null)
         try {
-            await apiClient.updateCollection(tableId, {
+            await apiClient.updateCollection(renameTableId, {
                 name: result.payload.name,
                 description: result.payload.description ?? null,
             })
             await refetch()
             await refetchTable()
+            setRenameTableId(null)
+            setRenameName('')
         } catch (err) {
             setActionError(getApiErrorMessage(err, 'Unable to rename table.'))
         }
     }
 
     const deleteTable = async (tableId: string) => {
-        if (!window.confirm('Deleting this table will delete its fields and rows. Continue?')) {
-            return
-        }
+        setDeleteTableId(tableId)
+    }
 
+    const confirmDeleteTable = async () => {
+        if (!deleteTableId) return
         setActionError(null)
         try {
-            await apiClient.deleteCollection(tableId)
+            await apiClient.deleteCollection(deleteTableId)
             await refetch()
-            if (activeTableId === tableId) {
+            if (activeTableId === deleteTableId) {
                 setActiveTableId(undefined)
                 void navigate({ to: '/tables' })
             }
+            setDeleteTableId(null)
         } catch (err) {
             setActionError(getApiErrorMessage(err, 'Unable to delete table.'))
         }
@@ -196,15 +210,7 @@ export function TablesPage({ selectedTableId }: TablesPageProps) {
     }
 
     return (
-        <div className="flex w-full flex-col gap-4">
-            <div>
-                <h1 className="font-display text-3xl font-extrabold text-foreground">
-                    Tables
-                </h1>
-                <p className="mt-1 text-sm text-muted">
-                    Manage rows and columns in a spreadsheet-style workspace.
-                </p>
-            </div>
+        <div className="flex h-full min-h-0 w-full flex-col">
 
             {tablesError ? (
                 <ThemedAlert
@@ -228,8 +234,8 @@ export function TablesPage({ selectedTableId }: TablesPageProps) {
                 />
             ) : null}
 
-            <Card className="overflow-hidden border border-border/80 bg-surface p-0">
-                <div className="grid min-h-[620px] grid-cols-1 lg:grid-cols-[280px_minmax(0,1fr)]">
+            <Card className="flex h-full min-h-0 flex-1 overflow-hidden bg-surface p-0">
+                <div className="grid h-full min-h-0 w-full grid-cols-1 lg:grid-cols-[280px_minmax(0,1fr)]">
                     <TablesList
                         canCreate={canCreateTables}
                         canDelete={canDeleteTables}
@@ -258,6 +264,79 @@ export function TablesPage({ selectedTableId }: TablesPageProps) {
                     />
                 </div>
             </Card>
+
+            <Modal>
+                <Modal.Backdrop
+                    isOpen={renameTableId !== null}
+                    onOpenChange={(isOpen) => {
+                        if (!isOpen) {
+                            setRenameTableId(null)
+                            setRenameName('')
+                        }
+                    }}
+                    variant="blur"
+                >
+                    <Modal.Container size="md" scroll="inside">
+                        <Modal.Dialog aria-label="Rename table">
+                            <Modal.CloseTrigger />
+                            <Modal.Header>
+                                <Modal.Heading>Rename table</Modal.Heading>
+                            </Modal.Header>
+                            <Modal.Body className="relative overflow-visible">
+                                <Input
+                                    aria-label="Rename table name"
+                                    className="h-11 w-full border-border/90 bg-background"
+                                    value={renameName}
+                                    onChange={(event) => setRenameName(event.target.value)}
+                                />
+                            </Modal.Body>
+                            <Modal.Footer>
+                                <Button variant="secondary" slot="close">
+                                    Cancel
+                                </Button>
+                                <Button
+                                    isDisabled={!renameName.trim()}
+                                    onPress={() => void submitRenameTable()}
+                                >
+                                    Save
+                                </Button>
+                            </Modal.Footer>
+                        </Modal.Dialog>
+                    </Modal.Container>
+                </Modal.Backdrop>
+            </Modal>
+
+            <Modal>
+                <Modal.Backdrop
+                    isOpen={deleteTableId !== null}
+                    onOpenChange={(isOpen) => {
+                        if (!isOpen) setDeleteTableId(null)
+                    }}
+                    variant="blur"
+                >
+                    <Modal.Container size="md" scroll="inside">
+                        <Modal.Dialog aria-label="Delete table confirmation">
+                            <Modal.CloseTrigger />
+                            <Modal.Header>
+                                <Modal.Heading>Delete table?</Modal.Heading>
+                            </Modal.Header>
+                            <Modal.Body className="relative overflow-visible">
+                                <p className="text-sm text-muted">
+                                    Deleting this table will delete its fields and rows.
+                                </p>
+                            </Modal.Body>
+                            <Modal.Footer>
+                                <Button variant="secondary" slot="close">
+                                    Cancel
+                                </Button>
+                                <Button variant="danger" onPress={() => void confirmDeleteTable()}>
+                                    Delete
+                                </Button>
+                            </Modal.Footer>
+                        </Modal.Dialog>
+                    </Modal.Container>
+                </Modal.Backdrop>
+            </Modal>
         </div>
     )
 }

@@ -55,7 +55,7 @@ export function TablesList({
     }
 
     return (
-        <aside className="flex min-h-[620px] flex-col border-r border-border bg-surface">
+        <aside className="flex h-full min-h-0 flex-col overflow-hidden border-r border-border bg-surface">
             <div className="flex min-h-[72px] items-center border-b border-border p-4">
                 <div className="flex w-full items-center gap-2">
                     <TextField variant="secondary" className="flex-1">
@@ -63,7 +63,7 @@ export function TablesList({
                         <div className="relative">
                             <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted" />
                             <Input
-                                className="h-10 border-border/90 bg-background pl-9"
+                                className="h-9 border-border/90 bg-background pl-9"
                                 placeholder="Search tables"
                                 value={search}
                                 onChange={(event) => setSearch(event.target.value)}
@@ -114,16 +114,18 @@ export function TablesList({
                                             type="button"
                                             onClick={() => onSelect(table.id)}
                                         >
-                                            <span className="block truncate font-mono text-sm font-semibold">
-                                                {table.name}
-                                            </span>
-                                            <span
-                                                className={[
-                                                    'block text-xs',
-                                                    active ? 'text-white/70' : 'text-muted',
-                                                ].join(' ')}
-                                            >
-                                                {rowCount}
+                                            <span className="min-w-1 flex flex-row items-center gap-3">
+                                                <span className="truncate font-mono text-sm font-semibold">
+                                                    {table.name}
+                                                </span>
+                                                <span
+                                                    className={[
+                                                        'shrink-0 text-xs',
+                                                        active ? 'text-white/70' : 'text-muted',
+                                                    ].join(' ')}
+                                                >
+                                                    {rowCount}
+                                                </span>
                                             </span>
                                         </button>
 
@@ -131,7 +133,10 @@ export function TablesList({
                                             <Button
                                                 isIconOnly
                                                 aria-label={`Actions for ${table.name}`}
-                                                className={active ? 'text-white' : ''}
+                                                className={[
+                                                    'transition-colors hover:!text-black active:!text-black data-[hovered=true]:!text-black data-[pressed=true]:!text-black',
+                                                    active ? 'text-white' : 'text-muted',
+                                                ].join(' ')}
                                                 size="sm"
                                                 variant="ghost"
                                             >
@@ -187,10 +192,10 @@ export function TablesList({
                                     </p>
                                 </div>
                             </Modal.Header>
-                            <Modal.Body className="p-6">
+                            <Modal.Body className="relative overflow-visible">
                                 <Input
                                     aria-label="New table name"
-                                    className="h-10 border-border/90 bg-background"
+                                    className="h-10 w-full border-border/90 bg-background"
                                     disabled={!canCreate || creating}
                                     placeholder="New table"
                                     value={newTableName}

@@ -95,7 +95,7 @@ export function ActivityRunTraceModal({
                                 <p className="mt-1 text-sm text-muted">{workflowName}</p>
                             </div>
                         </Modal.Header>
-                        <Modal.Body className="flex flex-col gap-4 p-6">
+                        <Modal.Body className="relative flex flex-col gap-4 overflow-visible">
                             {loading ? (
                                 <p className="text-sm uppercase tracking-[0.14em] text-muted">
                                     Loading run trace…

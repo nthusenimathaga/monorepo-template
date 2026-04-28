@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { Button, Card } from '@heroui/react'
+import { Button, Card, Modal } from '@heroui/react'
 import { useNavigate } from '@tanstack/react-router'
 import { apiClient } from '#/lib/api/core/client'
 import { ApiError, getApiErrorMessage } from '#/lib/api/core/errors'
@@ -39,6 +39,7 @@ export function TriggersList({ workflowId }: { workflowId: string }) {
     const [pendingId, setPendingId] = useState<string | null>(null)
     const [testingId, setTestingId] = useState<string | null>(null)
     const [copiedId, setCopiedId] = useState<string | null>(null)
+    const [deleteTarget, setDeleteTarget] = useState<WorkflowTrigger | null>(null)
 
     const sorted = useMemo(
         () => [...triggers].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)),
@@ -94,12 +95,17 @@ export function TriggersList({ workflowId }: { workflowId: string }) {
     }
 
     const deleteTrigger = async (trigger: WorkflowTrigger) => {
-        if (!window.confirm('Delete this trigger? This cannot be undone.')) return
+        setDeleteTarget(trigger)
+    }
+
+    const confirmDeleteTrigger = async () => {
+        if (!deleteTarget) return
         setActionError(null)
-        setPendingId(trigger.id)
+        setPendingId(deleteTarget.id)
         try {
-            await apiClient.deleteWorkflowTrigger(trigger.id)
+            await apiClient.deleteWorkflowTrigger(deleteTarget.id)
             await refetch()
+            setDeleteTarget(null)
         } catch (err) {
             if (err instanceof ApiError && err.code === 'SCHEDULER_FAILED') {
                 setActionError(
@@ -196,8 +202,8 @@ export function TriggersList({ workflowId }: { workflowId: string }) {
                                                 </span>
                                                 <span
                                                     className={`inline-flex rounded-full border px-2.5 py-1 text-[11px] font-semibold uppercase tracking-[0.12em] ${trigger.isEnabled
-                                                            ? 'bg-success/10 text-success border-success/25'
-                                                            : 'bg-muted/15 text-muted border-border'
+                                                        ? 'bg-success/10 text-success border-success/25'
+                                                        : 'bg-muted/15 text-muted border-border'
                                                         }`}
                                                 >
                                                     {trigger.isEnabled ? 'enabled' : 'paused'}
@@ -286,6 +292,38 @@ export function TriggersList({ workflowId }: { workflowId: string }) {
                     </ul>
                 )}
             </Card.Content>
+
+            <Modal>
+                <Modal.Backdrop
+                    isOpen={deleteTarget !== null}
+                    onOpenChange={(isOpen) => {
+                        if (!isOpen) setDeleteTarget(null)
+                    }}
+                    variant="blur"
+                >
+                    <Modal.Container size="md" scroll="inside">
+                        <Modal.Dialog aria-label="Delete trigger confirmation">
+                            <Modal.CloseTrigger />
+                            <Modal.Header>
+                                <Modal.Heading>Delete trigger?</Modal.Heading>
+                            </Modal.Header>
+                            <Modal.Body className="relative overflow-visible">
+                                <p className="text-sm text-muted">
+                                    This cannot be undone.
+                                </p>
+                            </Modal.Body>
+                            <Modal.Footer>
+                                <Button variant="secondary" slot="close">
+                                    Cancel
+                                </Button>
+                                <Button variant="danger" onPress={() => void confirmDeleteTrigger()}>
+                                    Delete
+                                </Button>
+                            </Modal.Footer>
+                        </Modal.Dialog>
+                    </Modal.Container>
+                </Modal.Backdrop>
+            </Modal>
         </Card>
     )
 }

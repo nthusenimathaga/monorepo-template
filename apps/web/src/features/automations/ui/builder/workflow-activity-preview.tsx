@@ -99,7 +99,7 @@ export function WorkflowActivityPreview({
                                     </p>
                                 </div>
                             </Modal.Header>
-                            <Modal.Body className="p-6">
+                            <Modal.Body className="relative overflow-visible">
                                 <ActivityTimeline
                                     items={filteredItems}
                                     filters={filters}

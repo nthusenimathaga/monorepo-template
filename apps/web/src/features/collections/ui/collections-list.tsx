@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { Button, Card, Input, Label, TextField } from '@heroui/react'
+import { Button, Card, Input, Label, Modal, TextField } from '@heroui/react'
 import { useNavigate } from '@tanstack/react-router'
 import { apiClient } from '#/lib/api/core/client'
 import { getApiErrorMessage } from '#/lib/api/core/errors'
@@ -21,6 +21,7 @@ export function CollectionsList() {
     const [description, setDescription] = useState('')
     const [submitting, setSubmitting] = useState(false)
     const [actionError, setActionError] = useState<string | null>(null)
+    const [deleteCollectionId, setDeleteCollectionId] = useState<string | null>(null)
 
     const sorted = useMemo(
         () =>
@@ -51,17 +52,16 @@ export function CollectionsList() {
     }
 
     const removeCollection = async (collectionId: string) => {
-        if (
-            !window.confirm(
-                'Deleting this table will delete all of its fields and records. Continue?',
-            )
-        ) {
-            return
-        }
+        setDeleteCollectionId(collectionId)
+    }
+
+    const confirmRemoveCollection = async () => {
+        if (!deleteCollectionId) return
         setActionError(null)
         try {
-            await apiClient.deleteCollection(collectionId)
+            await apiClient.deleteCollection(deleteCollectionId)
             await refetch()
+            setDeleteCollectionId(null)
         } catch (err) {
             setActionError(
                 getApiErrorMessage(err) ?? 'Unable to delete table right now.',
@@ -209,6 +209,38 @@ export function CollectionsList() {
                     )}
                 </Card.Content>
             </Card>
+
+            <Modal>
+                <Modal.Backdrop
+                    isOpen={deleteCollectionId !== null}
+                    onOpenChange={(isOpen) => {
+                        if (!isOpen) setDeleteCollectionId(null)
+                    }}
+                    variant="blur"
+                >
+                    <Modal.Container size="md" scroll="inside">
+                        <Modal.Dialog aria-label="Delete table confirmation">
+                            <Modal.CloseTrigger />
+                            <Modal.Header>
+                                <Modal.Heading>Delete table?</Modal.Heading>
+                            </Modal.Header>
+                            <Modal.Body className="relative overflow-visible">
+                                <p className="text-sm text-muted">
+                                    Deleting this table will delete all of its fields and records.
+                                </p>
+                            </Modal.Body>
+                            <Modal.Footer>
+                                <Button variant="secondary" slot="close">
+                                    Cancel
+                                </Button>
+                                <Button variant="danger" onPress={() => void confirmRemoveCollection()}>
+                                    Delete
+                                </Button>
+                            </Modal.Footer>
+                        </Modal.Dialog>
+                    </Modal.Container>
+                </Modal.Backdrop>
+            </Modal>
         </div>
     )
 }
