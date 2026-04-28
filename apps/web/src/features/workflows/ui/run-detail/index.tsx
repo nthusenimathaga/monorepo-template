@@ -1,56 +1,60 @@
-import { useState } from 'react';
-import { Button, Card } from '@heroui/react';
-import { useNavigate } from '@tanstack/react-router';
-import type { RunStatus, WorkflowRunStep, WorkflowRunLog } from '#/lib/api/types/contracts';
-import { ThemedAlert } from '#/features/auth/ui/themed-alert';
-import { Breadcrumbs } from '#/components/breadcrumbs';
-import { useWorkflow } from '../../model/use-workflow';
-import { useWorkflowRun } from '../../model/use-workflow-run';
-import { formatJsonForDisplay } from '../../lib/redact';
-import { StepOutputAiAgent } from './step-output-ai-agent';
-import { StepOutputSendMessage } from './step-output-send-message';
-import { StepOutputApiCall } from './step-output-api-call';
+import { useState } from 'react'
+import { Button, Card } from '@heroui/react'
+import { useNavigate } from '@tanstack/react-router'
+import type {
+    RunStatus,
+    WorkflowRunStep,
+    WorkflowRunLog,
+} from '#/lib/api/types/contracts'
+import { ThemedAlert } from '#/features/auth/ui/themed-alert'
+import { Breadcrumbs } from '#/components/breadcrumbs'
+import { useWorkflow } from '../../model/use-workflow'
+import { useWorkflowRun } from '../../model/use-workflow-run'
+import { formatJsonForDisplay } from '../../lib/redact'
+import { StepOutputAiAgent } from './step-output-ai-agent'
+import { StepOutputSendMessage } from './step-output-send-message'
+import { StepOutputApiCall } from './step-output-api-call'
 
 function runStatusTone(status: RunStatus) {
     switch (status) {
         case 'completed':
-            return 'bg-success/10 text-success border-success/25';
+            return 'bg-success/10 text-success border-success/25'
         case 'running':
-            return 'bg-primary/10 text-primary border-primary/25';
+            return 'bg-primary/10 text-primary border-primary/25'
         case 'failed':
-            return 'bg-danger/10 text-danger border-danger/25';
+            return 'bg-danger/10 text-danger border-danger/25'
         case 'cancelled':
-            return 'bg-muted/15 text-muted border-border';
+            return 'bg-muted/15 text-muted border-border'
         case 'pending':
         default:
-            return 'bg-warning/10 text-warning border-warning/25';
+            return 'bg-warning/10 text-warning border-warning/25'
     }
 }
 
 function JsonBlock({ value }: { value: unknown }) {
-    const formatted = formatJsonForDisplay(value);
+    const formatted = formatJsonForDisplay(value)
     return (
         <pre className="overflow-x-auto rounded-md bg-muted/10 px-3 py-2.5 font-mono text-xs text-black">
             {formatted ?? 'null'}
         </pre>
-    );
+    )
 }
 
 function TypedStepOutput({ step }: { step: WorkflowRunStep }) {
     switch (step.stepType) {
         case 'ai_agent':
-            return <StepOutputAiAgent output={step.output} />;
+            return <StepOutputAiAgent output={step.output} />
         case 'send_message':
-            return <StepOutputSendMessage output={step.output} />;
+            return <StepOutputSendMessage output={step.output} />
         case 'api_call':
-            return <StepOutputApiCall output={step.output} />;
+            return <StepOutputApiCall output={step.output} />
         default:
-            return <JsonBlock value={step.output} />;
+            return <JsonBlock value={step.output} />
     }
 }
 
 function StepRow({ step }: { step: WorkflowRunStep }) {
-    const [open, setOpen] = useState(false);
+    const [open, setOpen] = useState(false)
 
     return (
         <div className="border-b border-border/40 last:border-0">
@@ -106,7 +110,7 @@ function StepRow({ step }: { step: WorkflowRunStep }) {
                 </div>
             )}
         </div>
-    );
+    )
 }
 
 function LogLine({ log }: { log: WorkflowRunLog }) {
@@ -115,92 +119,113 @@ function LogLine({ log }: { log: WorkflowRunLog }) {
             ? 'text-danger'
             : log.level === 'warn'
                 ? 'text-warning'
-                : 'text-muted';
+                : 'text-muted'
 
     return (
         <div className="flex gap-3 border-b border-border/20 px-3 py-1.5 last:border-0">
             <span className="shrink-0 font-mono text-xs text-muted/60">
                 {new Date(log.createdAt).toLocaleTimeString()}
             </span>
-            <span className={`w-10 shrink-0 font-mono text-xs font-semibold uppercase ${levelColor}`}>
+            <span
+                className={`w-10 shrink-0 font-mono text-xs font-semibold uppercase ${levelColor}`}
+            >
                 {log.level}
             </span>
             <span className="font-mono text-xs text-black">{log.message}</span>
         </div>
-    );
+    )
 }
 
 function useCopyToClipboard() {
-    const [copied, setCopied] = useState(false);
+    const [copied, setCopied] = useState(false)
     const copy = (text: string) => {
         void navigator.clipboard.writeText(text).then(() => {
-            setCopied(true);
-            setTimeout(() => setCopied(false), 1500);
-        });
-    };
-    return { copy, copied };
+            setCopied(true)
+            setTimeout(() => setCopied(false), 1500)
+        })
+    }
+    return { copy, copied }
 }
 
 function downloadJson(filename: string, data: unknown) {
-    const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = filename;
-    a.click();
-    URL.revokeObjectURL(url);
+    const blob = new Blob([JSON.stringify(data, null, 2)], {
+        type: 'application/json',
+    })
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = filename
+    a.click()
+    URL.revokeObjectURL(url)
 }
 
-export function RunDetail({ workflowId, runId }: { workflowId: string; runId: string }) {
-    const navigate = useNavigate();
-    const { run, steps, logs, loading, error, refetch } = useWorkflowRun(runId);
-    const { workflow } = useWorkflow(workflowId);
-    const { copy, copied } = useCopyToClipboard();
+export function RunDetail({
+    workflowId,
+    runId,
+}: {
+    workflowId: string
+    runId: string
+}) {
+    const navigate = useNavigate()
+    const { run, steps, logs, loading, error, refetch } = useWorkflowRun(runId)
+    const { workflow } = useWorkflow(workflowId)
+    const { copy, copied } = useCopyToClipboard()
 
     if (loading) {
         return (
             <div className="mx-auto w-full max-w-5xl">
-                <p className="text-sm uppercase tracking-[0.14em] text-muted">Loading run...</p>
+                <p className="text-sm uppercase tracking-[0.14em] text-muted">
+                    Loading run...
+                </p>
             </div>
-        );
+        )
     }
 
     if (error || !run) {
         return (
             <div className="mx-auto flex w-full max-w-5xl flex-col gap-4">
-                <ThemedAlert status="danger" title="Run unavailable" description={error ?? 'Run not found.'} />
+                <ThemedAlert
+                    status="danger"
+                    title="Run unavailable"
+                    description={error ?? 'Run not found.'}
+                />
                 <Button
                     variant="outline"
                     className="w-fit"
                     onPress={() =>
                         void navigate({
-                            to: '/workflows/$workflowId/runs',
-                            params: { workflowId },
+                            to: '/activity',
+                            search: { automationId: workflowId },
                         })
                     }
                 >
-                    Back to runs
+                    Back to activity
                 </Button>
             </div>
-        );
+        )
     }
 
-    const runJson = { run, steps, logs };
+    const runJson = { run, steps, logs }
 
     return (
         <div className="mx-auto flex w-full max-w-5xl flex-col gap-6">
             <Breadcrumbs
                 items={[
-                    { label: 'Workflows', to: '/workflows' },
-                    { label: workflow?.name ?? 'Workflow', to: '/workflows/$workflowId', params: { workflowId } },
-                    { label: 'Runs', to: '/workflows/$workflowId/runs', params: { workflowId } },
+                    { label: 'Activity', to: '/activity' },
+                    {
+                        label: workflow?.name ?? 'Automation',
+                        to: '/automations/$automationId',
+                        params: { automationId: workflowId },
+                    },
                     { label: `Run ${run.id.slice(0, 8)}` },
                 ]}
             />
             {/* Header */}
             <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="flex flex-col gap-1">
-                    <h1 className="font-display text-3xl font-extrabold text-black">Run trace</h1>
+                    <h1 className="font-display text-3xl font-extrabold text-black">
+                        Run trace
+                    </h1>
                     <p className="font-mono text-xs text-muted">{run.id}</p>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
@@ -214,7 +239,9 @@ export function RunDetail({ workflowId, runId }: { workflowId: string; runId: st
                     <Button
                         variant="outline"
                         size="sm"
-                        onPress={() => downloadJson(`run-${run.id}-logs.json`, { run, logs })}
+                        onPress={() =>
+                            downloadJson(`run-${run.id}-logs.json`, { run, logs })
+                        }
                     >
                         Download logs
                     </Button>
@@ -225,12 +252,12 @@ export function RunDetail({ workflowId, runId }: { workflowId: string; runId: st
                         variant="outline"
                         onPress={() =>
                             void navigate({
-                                to: '/workflows/$workflowId/runs',
-                                params: { workflowId },
+                                to: '/activity',
+                                search: { automationId: workflowId },
                             })
                         }
                     >
-                        Back to runs
+                        Back to activity
                     </Button>
                 </div>
             </div>
@@ -238,20 +265,35 @@ export function RunDetail({ workflowId, runId }: { workflowId: string; runId: st
             {/* Metadata */}
             <Card className="border border-border/80 bg-surface p-5 sm:p-6">
                 <Card.Header className="p-0 pb-4">
-                    <Card.Title className="text-base font-semibold text-black">Metadata</Card.Title>
+                    <Card.Title className="text-base font-semibold text-black">
+                        Metadata
+                    </Card.Title>
                 </Card.Header>
                 <dl className="grid grid-cols-2 gap-x-6 gap-y-3 text-sm sm:grid-cols-4">
                     {[
                         {
-                            label: 'Status', value: (
-                                <span className={`inline-flex rounded-full border px-2.5 py-0.5 text-xs font-semibold uppercase tracking-[0.1em] ${runStatusTone(run.status)}`}>
+                            label: 'Status',
+                            value: (
+                                <span
+                                    className={`inline-flex rounded-full border px-2.5 py-0.5 text-xs font-semibold uppercase tracking-[0.1em] ${runStatusTone(run.status)}`}
+                                >
                                     {run.status}
                                 </span>
-                            )
+                            ),
                         },
                         { label: 'Trigger', value: run.triggerType },
-                        { label: 'Started', value: run.startedAt ? new Date(run.startedAt).toLocaleString() : '—' },
-                        { label: 'Completed', value: run.completedAt ? new Date(run.completedAt).toLocaleString() : '—' },
+                        {
+                            label: 'Started',
+                            value: run.startedAt
+                                ? new Date(run.startedAt).toLocaleString()
+                                : '—',
+                        },
+                        {
+                            label: 'Completed',
+                            value: run.completedAt
+                                ? new Date(run.completedAt).toLocaleString()
+                                : '—',
+                        },
                     ].map(({ label, value }) => (
                         <div key={label}>
                             <dt className="mb-0.5 text-xs font-semibold uppercase tracking-[0.1em] text-muted">
@@ -271,7 +313,9 @@ export function RunDetail({ workflowId, runId }: { workflowId: string; runId: st
                     </Card.Title>
                 </Card.Header>
                 {steps.length === 0 ? (
-                    <p className="px-4 py-6 text-sm text-muted">No step data recorded for this run.</p>
+                    <p className="px-4 py-6 text-sm text-muted">
+                        No step data recorded for this run.
+                    </p>
                 ) : (
                     steps.map((step) => <StepRow key={step.id} step={step} />)
                 )}
@@ -285,7 +329,9 @@ export function RunDetail({ workflowId, runId }: { workflowId: string; runId: st
                     </Card.Title>
                 </Card.Header>
                 {logs.length === 0 ? (
-                    <p className="px-4 py-6 text-sm text-muted">No logs recorded for this run.</p>
+                    <p className="px-4 py-6 text-sm text-muted">
+                        No logs recorded for this run.
+                    </p>
                 ) : (
                     <div className="max-h-96 overflow-y-auto bg-background/50">
                         {logs.map((log) => (
@@ -295,5 +341,5 @@ export function RunDetail({ workflowId, runId }: { workflowId: string; runId: st
                 )}
             </Card>
         </div>
-    );
+    )
 }

@@ -7,29 +7,29 @@ import {
     Label,
     Separator,
     TextField,
-} from '@heroui/react';
-import { useNavigate } from '@tanstack/react-router';
-import { Bell, LogOut, Search, Settings, UserRound } from 'lucide-react';
-import { useAuth } from '#/features/auth';
+} from '@heroui/react'
+import { useNavigate } from '@tanstack/react-router'
+import { Bell, LogOut, Search, Settings, UserRound } from 'lucide-react'
+import { useAuth } from '#/features/auth'
 
 function getInitials(name: string | undefined, email: string): string {
     if (name && name.trim().length > 0) {
-        const parts = name.trim().split(/\s+/);
-        const first = parts[0]?.[0] ?? '';
-        const last = parts.length > 1 ? parts[parts.length - 1]?.[0] ?? '' : '';
-        return (first + last).toUpperCase() || email[0]!.toUpperCase();
+        const parts = name.trim().split(/\s+/)
+        const first = parts[0]?.[0] ?? ''
+        const last = parts.length > 1 ? (parts[parts.length - 1]?.[0] ?? '') : ''
+        return (first + last).toUpperCase() || email[0]!.toUpperCase()
     }
-    return email.slice(0, 2).toUpperCase();
+    return email.slice(0, 2).toUpperCase()
 }
 
 export function DashboardTopBar() {
-    const { user, tenantContext, logout } = useAuth();
-    const navigate = useNavigate();
+    const { user, tenantContext, logout } = useAuth()
+    const navigate = useNavigate()
 
-    if (!user) return null;
+    if (!user) return null
 
-    const displayName = user.name?.trim() ? user.name : user.email.split('@')[0]!;
-    const initials = getInitials(user.name, user.email);
+    const displayName = user.name?.trim() ? user.name : user.email.split('@')[0]!
+    const initials = getInitials(user.name, user.email)
 
     return (
         <header className="sticky top-0 z-30 flex h-16 items-center gap-4 border-b border-border bg-background/95 px-4 backdrop-blur sm:px-6">
@@ -43,7 +43,7 @@ export function DashboardTopBar() {
                             aria-hidden
                         />
                         <Input
-                            placeholder="Search workflows, secrets, audit logs..."
+                            placeholder="Search automations, integrations, activity..."
                             variant="secondary"
                             className="h-11 pl-10"
                         />
@@ -65,7 +65,9 @@ export function DashboardTopBar() {
                     </Dropdown.Trigger>
                     <Dropdown.Popover className="min-w-[340px]">
                         <div className="flex items-center justify-between px-3 pt-3 pb-2">
-                            <p className="text-sm font-semibold text-foreground">Notifications</p>
+                            <p className="text-sm font-semibold text-foreground">
+                                Notifications
+                            </p>
                             <span className="text-[10px] font-medium uppercase tracking-[0.14em] text-muted">
                                 3 new
                             </span>
@@ -74,7 +76,10 @@ export function DashboardTopBar() {
                         <Dropdown.Menu>
                             <Dropdown.Section>
                                 <Header>Today</Header>
-                                <Dropdown.Item id="notif-popia" textValue="POPIA audit export ready">
+                                <Dropdown.Item
+                                    id="notif-popia"
+                                    textValue="POPIA audit export ready"
+                                >
                                     <div className="flex flex-col gap-0.5 py-1">
                                         <Label>POPIA audit export ready</Label>
                                         <span className="text-xs text-muted">
@@ -90,7 +95,10 @@ export function DashboardTopBar() {
                                         </span>
                                     </div>
                                 </Dropdown.Item>
-                                <Dropdown.Item id="notif-workflow" textValue="Workflow completed">
+                                <Dropdown.Item
+                                    id="notif-workflow"
+                                    textValue="Workflow completed"
+                                >
                                     <div className="flex flex-col gap-0.5 py-1">
                                         <Label>Onboarding workflow completed</Label>
                                         <span className="text-xs text-muted">
@@ -100,7 +108,10 @@ export function DashboardTopBar() {
                                 </Dropdown.Item>
                             </Dropdown.Section>
                             <Separator />
-                            <Dropdown.Item id="notif-view-all" textValue="View all notifications">
+                            <Dropdown.Item
+                                id="notif-view-all"
+                                textValue="View all notifications"
+                            >
                                 <Label className="w-full text-center text-accent">
                                     View all notifications
                                 </Label>
@@ -109,7 +120,10 @@ export function DashboardTopBar() {
                     </Dropdown.Popover>
                 </Dropdown>
 
-                <Separator orientation="vertical" className="mx-1 hidden h-8 sm:block" />
+                <Separator
+                    orientation="vertical"
+                    className="mx-1 hidden h-8 sm:block"
+                />
 
                 {/* Avatar menu */}
                 <Dropdown>
@@ -145,11 +159,15 @@ export function DashboardTopBar() {
                         <Dropdown.Menu
                             onAction={(key) => {
                                 if (key === 'logout') {
-                                    void logout();
-                                    return;
+                                    void logout()
+                                    return
                                 }
-                                if (key === 'profile' || key === 'settings') {
-                                    void navigate({ to: '/dashboard' });
+                                if (key === 'profile') {
+                                    void navigate({ to: '/dashboard' })
+                                    return
+                                }
+                                if (key === 'settings') {
+                                    void navigate({ to: '/settings' })
                                 }
                             }}
                         >
@@ -171,5 +189,5 @@ export function DashboardTopBar() {
                 </Dropdown>
             </div>
         </header>
-    );
+    )
 }

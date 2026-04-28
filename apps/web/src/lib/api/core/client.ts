@@ -16,6 +16,7 @@ import type {
     CollectionRecord,
     CreateCollectionInput,
     CreateFieldInput,
+    CreateRecordInput,
     Field,
     ForgotPasswordInput,
     LoginInput,
@@ -28,6 +29,7 @@ import type {
     TenantContext,
     UpdateCollectionInput,
     UpdateFieldInput,
+    UpdateRecordInput,
     UpsertSecretInput,
     SecretUsageResponse,
     WhatsappNumber,
@@ -265,6 +267,28 @@ export class ApiClient {
         opts?: { limit?: number; offset?: number },
     ): Promise<{ records: CollectionRecord[] }> {
         return this.collectionsApi.listRecords(collectionId, opts);
+    }
+
+    async createCollectionRecord(
+        collectionId: string,
+        body: CreateRecordInput,
+    ): Promise<{ record: CollectionRecord }> {
+        return this.collectionsApi.createRecord(collectionId, body);
+    }
+
+    async updateCollectionRecord(
+        collectionId: string,
+        recordId: string,
+        body: UpdateRecordInput,
+    ): Promise<{ record: CollectionRecord }> {
+        return this.collectionsApi.updateRecord(collectionId, recordId, body);
+    }
+
+    async deleteCollectionRecord(
+        collectionId: string,
+        recordId: string,
+    ): Promise<void> {
+        return this.collectionsApi.deleteRecord(collectionId, recordId);
     }
 
     // Workflow Triggers

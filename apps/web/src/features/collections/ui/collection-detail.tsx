@@ -1,105 +1,107 @@
-import { useEffect, useState } from 'react';
-import { Button, Card, Input, Label, TextField } from '@heroui/react';
-import { useNavigate } from '@tanstack/react-router';
-import { apiClient } from '#/lib/api/core/client';
-import { getApiErrorMessage } from '#/lib/api/core/errors';
-import { ThemedAlert } from '#/features/auth/ui/themed-alert';
-import { RequirePermission } from '#/features/auth/ui/require-permission';
-import { usePermissions } from '#/features/auth/model/use-permissions';
-import { Breadcrumbs } from '#/components/breadcrumbs';
-import type { CollectionRecord, Field, FieldType } from '#/lib/api/types/contracts';
-import { useCollection } from '../model/use-collection';
-import { serializeCollectionForm } from '../lib/field-form';
+import { useEffect, useState } from 'react'
+import { Button, Card, Input, Label, TextField } from '@heroui/react'
+import { useNavigate } from '@tanstack/react-router'
+import { apiClient } from '#/lib/api/core/client'
+import { getApiErrorMessage } from '#/lib/api/core/errors'
+import { ThemedAlert } from '#/features/auth/ui/themed-alert'
+import { RequirePermission } from '#/features/auth/ui/require-permission'
+import { usePermissions } from '#/features/auth/model/use-permissions'
+import { Breadcrumbs } from '#/components/breadcrumbs'
+import type {
+    CollectionRecord,
+    Field,
+    FieldType,
+} from '#/lib/api/types/contracts'
+import { useCollection } from '../model/use-collection'
+import { serializeCollectionForm } from '../lib/field-form'
 
 export function CollectionDetail({ collectionId }: { collectionId: string }) {
-    const navigate = useNavigate();
-    const { collection, fields, loading, error, refetch } = useCollection(collectionId);
-    const { has } = usePermissions();
-    const canUpdate = has('collections:update');
-    const canDelete = has('collections:delete');
+    const navigate = useNavigate()
+    const { collection, fields, loading, error, refetch } =
+        useCollection(collectionId)
+    const { has } = usePermissions()
+    const canUpdate = has('collections:update')
+    const canDelete = has('collections:delete')
 
-    const [name, setName] = useState('');
-    const [description, setDescription] = useState('');
-    const [dirty, setDirty] = useState(false);
-    const [saving, setSaving] = useState(false);
-    const [savedAt, setSavedAt] = useState<string | null>(null);
-    const [actionError, setActionError] = useState<string | null>(null);
+    const [name, setName] = useState('')
+    const [description, setDescription] = useState('')
+    const [dirty, setDirty] = useState(false)
+    const [saving, setSaving] = useState(false)
+    const [savedAt, setSavedAt] = useState<string | null>(null)
+    const [actionError, setActionError] = useState<string | null>(null)
 
     useEffect(() => {
         if (collection) {
-            setName(collection.name);
-            setDescription(collection.description ?? '');
-            setDirty(false);
+            setName(collection.name)
+            setDescription(collection.description ?? '')
+            setDirty(false)
         }
-    }, [collection]);
+    }, [collection])
 
     const saveCollection = async () => {
-        const result = serializeCollectionForm({ name, description });
+        const result = serializeCollectionForm({ name, description })
         if (!result.ok) {
-            setActionError(result.error);
-            return;
+            setActionError(result.error)
+            return
         }
-        setSaving(true);
-        setActionError(null);
+        setSaving(true)
+        setActionError(null)
         try {
             await apiClient.updateCollection(collectionId, {
                 name: result.payload.name,
                 description: result.payload.description ?? null,
-            });
-            setDirty(false);
-            setSavedAt(new Date().toLocaleTimeString());
-            await refetch();
+            })
+            setDirty(false)
+            setSavedAt(new Date().toLocaleTimeString())
+            await refetch()
         } catch (err) {
-            setActionError(getApiErrorMessage(err) ?? 'Unable to save collection.');
+            setActionError(getApiErrorMessage(err) ?? 'Unable to save table.')
         } finally {
-            setSaving(false);
+            setSaving(false)
         }
-    };
+    }
 
     const removeCollection = async () => {
         if (
             !window.confirm(
-                'Deleting this collection will delete all of its fields and records. Continue?',
+                'Deleting this table will delete all of its fields and records. Continue?',
             )
         ) {
-            return;
+            return
         }
-        setActionError(null);
+        setActionError(null)
         try {
-            await apiClient.deleteCollection(collectionId);
-            void navigate({ to: '/collections' });
+            await apiClient.deleteCollection(collectionId)
+            void navigate({ to: '/tables' })
         } catch (err) {
-            setActionError(getApiErrorMessage(err) ?? 'Unable to delete collection.');
+            setActionError(getApiErrorMessage(err) ?? 'Unable to delete table.')
         }
-    };
+    }
 
     if (loading) {
         return (
             <main className="page-wrap grid min-h-[300px] place-items-center">
                 <p className="font-sans text-sm uppercase tracking-[0.2em] text-muted">
-                    Loading collection...
+                    Loading table...
                 </p>
             </main>
-        );
+        )
     }
 
     if (error || !collection) {
         return (
             <ThemedAlert
                 status="danger"
-                title="Unable to load collection"
-                description={error ?? 'Collection not found.'}
+                title="Unable to load table"
+                description={error ?? 'Table not found.'}
             />
-        );
+        )
     }
 
     return (
         <div className="mx-auto flex w-full max-w-5xl flex-col gap-6">
             <Breadcrumbs
-                items={[
-                    { label: 'Collections', to: '/collections' },
-                    { label: collection.name },
-                ]}
+                items={[{ label: 'Tables', to: '/tables' }, { label: collection.name }]}
             />
             <Card className="border border-border/80 bg-surface p-5 sm:p-6">
                 <Card.Header className="flex flex-col items-start gap-2 p-0">
@@ -107,20 +109,22 @@ export function CollectionDetail({ collectionId }: { collectionId: string }) {
                         {collection.name}
                     </Card.Title>
                     <Card.Description className="text-sm text-muted">
-                        Collection settings and field definitions.
+                        Table settings and field definitions.
                     </Card.Description>
                 </Card.Header>
                 <Card.Content className="mt-5 space-y-4 p-0">
                     <div className="grid gap-3 sm:grid-cols-2">
                         <TextField variant="secondary" isRequired isDisabled={!canUpdate}>
-                            <Label className="text-sm font-semibold text-foreground">Name</Label>
+                            <Label className="text-sm font-semibold text-foreground">
+                                Name
+                            </Label>
                             <Input
                                 className="h-11 border-border/90 bg-background"
                                 value={name}
                                 onChange={(e) => {
-                                    setName(e.target.value);
-                                    setDirty(true);
-                                    setActionError(null);
+                                    setName(e.target.value)
+                                    setDirty(true)
+                                    setActionError(null)
                                 }}
                             />
                         </TextField>
@@ -132,9 +136,9 @@ export function CollectionDetail({ collectionId }: { collectionId: string }) {
                                 className="h-11 border-border/90 bg-background"
                                 value={description}
                                 onChange={(e) => {
-                                    setDescription(e.target.value);
-                                    setDirty(true);
-                                    setActionError(null);
+                                    setDescription(e.target.value)
+                                    setDirty(true)
+                                    setActionError(null)
                                 }}
                             />
                         </TextField>
@@ -152,7 +156,7 @@ export function CollectionDetail({ collectionId }: { collectionId: string }) {
                         ) : null}
                         {canDelete ? (
                             <Button variant="danger" onPress={() => void removeCollection()}>
-                                Delete collection
+                                Delete table
                             </Button>
                         ) : null}
                         {savedAt ? (
@@ -161,7 +165,11 @@ export function CollectionDetail({ collectionId }: { collectionId: string }) {
                     </div>
 
                     {actionError ? (
-                        <ThemedAlert status="danger" title="Action failed" description={actionError} />
+                        <ThemedAlert
+                            status="danger"
+                            title="Action failed"
+                            description={actionError}
+                        />
                     ) : null}
                 </Card.Content>
             </Card>
@@ -174,7 +182,7 @@ export function CollectionDetail({ collectionId }: { collectionId: string }) {
 
             <RecordsPreview collectionId={collectionId} fields={fields} />
         </div>
-    );
+    )
 }
 
 function FieldsCard({
@@ -182,50 +190,54 @@ function FieldsCard({
     fields,
     onChange,
 }: {
-    collectionId: string;
-    fields: Field[];
-    onChange: () => void;
+    collectionId: string
+    fields: Field[]
+    onChange: () => void
 }) {
-    const navigate = useNavigate();
-    const { has } = usePermissions();
-    const canUpdate = has('collections:update');
-    const [actionError, setActionError] = useState<string | null>(null);
-    const [pendingId, setPendingId] = useState<string | null>(null);
+    const navigate = useNavigate()
+    const { has } = usePermissions()
+    const canUpdate = has('collections:update')
+    const [actionError, setActionError] = useState<string | null>(null)
+    const [pendingId, setPendingId] = useState<string | null>(null)
 
     const toggleRequired = async (field: Field) => {
-        setPendingId(field.id);
-        setActionError(null);
+        setPendingId(field.id)
+        setActionError(null)
         try {
-            await apiClient.updateField(collectionId, field.id, { required: !field.required });
-            onChange();
+            await apiClient.updateField(collectionId, field.id, {
+                required: !field.required,
+            })
+            onChange()
         } catch (err) {
-            setActionError(getApiErrorMessage(err) ?? 'Unable to update field.');
+            setActionError(getApiErrorMessage(err) ?? 'Unable to update field.')
         } finally {
-            setPendingId(null);
+            setPendingId(null)
         }
-    };
+    }
 
     const removeField = async (field: Field) => {
-        if (!window.confirm(`Delete field "${field.name}"?`)) return;
-        setPendingId(field.id);
-        setActionError(null);
+        if (!window.confirm(`Delete field "${field.name}"?`)) return
+        setPendingId(field.id)
+        setActionError(null)
         try {
-            await apiClient.deleteField(collectionId, field.id);
-            onChange();
+            await apiClient.deleteField(collectionId, field.id)
+            onChange()
         } catch (err) {
-            setActionError(getApiErrorMessage(err) ?? 'Unable to delete field.');
+            setActionError(getApiErrorMessage(err) ?? 'Unable to delete field.')
         } finally {
-            setPendingId(null);
+            setPendingId(null)
         }
-    };
+    }
 
     return (
         <Card className="border border-border/80 bg-surface p-5 sm:p-6">
             <Card.Header className="flex flex-wrap items-center justify-between gap-3 p-0">
                 <div>
-                    <Card.Title className="text-lg font-semibold text-black">Fields</Card.Title>
+                    <Card.Title className="text-lg font-semibold text-black">
+                        Fields
+                    </Card.Title>
                     <Card.Description className="text-sm text-muted">
-                        Describe the shape of each record in this collection.
+                        Describe the shape of each record in this table.
                     </Card.Description>
                 </div>
                 <RequirePermission perm="collections:update">
@@ -233,8 +245,8 @@ function FieldsCard({
                         variant="primary"
                         onPress={() =>
                             void navigate({
-                                to: '/collections/$collectionId/fields/new',
-                                params: { collectionId },
+                                to: '/tables/$tableId/fields/new',
+                                params: { tableId: collectionId },
                             })
                         }
                     >
@@ -245,11 +257,17 @@ function FieldsCard({
 
             <Card.Content className="mt-4 space-y-3 p-0">
                 {actionError ? (
-                    <ThemedAlert status="danger" title="Action failed" description={actionError} />
+                    <ThemedAlert
+                        status="danger"
+                        title="Action failed"
+                        description={actionError}
+                    />
                 ) : null}
 
                 {fields.length === 0 ? (
-                    <p className="text-sm text-muted">No fields yet. Add one to start storing data.</p>
+                    <p className="text-sm text-muted">
+                        No fields yet. Add one to start storing data.
+                    </p>
                 ) : (
                     <div className="overflow-x-auto">
                         <table className="w-full text-sm">
@@ -291,9 +309,7 @@ function FieldsCard({
                                                         onPress={() => void toggleRequired(field)}
                                                         isDisabled={pendingId !== null}
                                                     >
-                                                        {field.required
-                                                            ? 'Mark optional'
-                                                            : 'Mark required'}
+                                                        {field.required ? 'Mark optional' : 'Mark required'}
                                                     </Button>
                                                     <Button
                                                         variant="danger"
@@ -314,38 +330,41 @@ function FieldsCard({
                 )}
             </Card.Content>
         </Card>
-    );
+    )
 }
 
 function RecordsPreview({
     collectionId,
     fields,
 }: {
-    collectionId: string;
-    fields: Field[];
+    collectionId: string
+    fields: Field[]
 }) {
-    const [records, setRecords] = useState<CollectionRecord[]>([]);
-    const [loading, setLoading] = useState(true);
-    const [error, setError] = useState<string | null>(null);
+    const [records, setRecords] = useState<CollectionRecord[]>([])
+    const [loading, setLoading] = useState(true)
+    const [error, setError] = useState<string | null>(null)
 
     useEffect(() => {
-        let cancelled = false;
-        (async () => {
-            setLoading(true);
-            setError(null);
-            try {
-                const result = await apiClient.listCollectionRecords(collectionId, { limit: 10 });
-                if (!cancelled) setRecords(result.records);
-            } catch (err) {
-                if (!cancelled) setError(getApiErrorMessage(err) ?? 'Unable to load records.');
-            } finally {
-                if (!cancelled) setLoading(false);
-            }
-        })();
+        let cancelled = false
+            ; (async () => {
+                setLoading(true)
+                setError(null)
+                try {
+                    const result = await apiClient.listCollectionRecords(collectionId, {
+                        limit: 10,
+                    })
+                    if (!cancelled) setRecords(result.records)
+                } catch (err) {
+                    if (!cancelled)
+                        setError(getApiErrorMessage(err) ?? 'Unable to load records.')
+                } finally {
+                    if (!cancelled) setLoading(false)
+                }
+            })()
         return () => {
-            cancelled = true;
-        };
-    }, [collectionId]);
+            cancelled = true
+        }
+    }, [collectionId])
 
     return (
         <Card className="border border-border/80 bg-surface p-5 sm:p-6">
@@ -354,8 +373,8 @@ function RecordsPreview({
                     Records preview
                 </Card.Title>
                 <Card.Description className="text-sm text-muted">
-                    Read-only sample of the first 10 records. Records are created by the workflow engine,
-                    API, and ingestion pipelines.
+                    Read-only sample of the first 10 records. Records are created by the
+                    workflow engine, API, and ingestion pipelines.
                 </Card.Description>
             </Card.Header>
 
@@ -365,7 +384,11 @@ function RecordsPreview({
                         Loading records...
                     </p>
                 ) : error ? (
-                    <ThemedAlert status="danger" title="Unable to load records" description={error} />
+                    <ThemedAlert
+                        status="danger"
+                        title="Unable to load records"
+                        description={error}
+                    />
                 ) : records.length === 0 ? (
                     <p className="text-sm text-muted">No records yet.</p>
                 ) : (
@@ -383,7 +406,10 @@ function RecordsPreview({
                             </thead>
                             <tbody>
                                 {records.map((record) => (
-                                    <tr key={record.id} className="border-b border-border/40 last:border-0">
+                                    <tr
+                                        key={record.id}
+                                        className="border-b border-border/40 last:border-0"
+                                    >
                                         <td className="px-4 py-3 font-mono text-[11px] text-muted">
                                             {record.id.slice(0, 8)}
                                         </td>
@@ -400,12 +426,12 @@ function RecordsPreview({
                 )}
             </Card.Content>
         </Card>
-    );
+    )
 }
 
 function formatRecordValue(value: unknown, type: FieldType): string {
-    if (value === null || value === undefined) return '—';
-    if (type === 'json') return JSON.stringify(value);
-    if (type === 'datetime') return new Date(String(value)).toLocaleString();
-    return String(value);
+    if (value === null || value === undefined) return '—'
+    if (type === 'json') return JSON.stringify(value)
+    if (type === 'datetime') return new Date(String(value)).toLocaleString()
+    return String(value)
 }

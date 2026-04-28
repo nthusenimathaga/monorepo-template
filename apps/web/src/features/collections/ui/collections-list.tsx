@@ -1,81 +1,84 @@
-import { useMemo, useState } from 'react';
-import { Button, Card, Input, Label, TextField } from '@heroui/react';
-import { useNavigate } from '@tanstack/react-router';
-import { apiClient } from '#/lib/api/core/client';
-import { getApiErrorMessage } from '#/lib/api/core/errors';
-import { ThemedAlert } from '#/features/auth/ui/themed-alert';
-import { RequirePermission } from '#/features/auth/ui/require-permission';
-import { usePermissions } from '#/features/auth/model/use-permissions';
-import { Breadcrumbs } from '#/components/breadcrumbs';
-import { serializeCollectionForm } from '../lib/field-form';
-import { useCollections } from '../model/use-collections';
+import { useMemo, useState } from 'react'
+import { Button, Card, Input, Label, TextField } from '@heroui/react'
+import { useNavigate } from '@tanstack/react-router'
+import { apiClient } from '#/lib/api/core/client'
+import { getApiErrorMessage } from '#/lib/api/core/errors'
+import { ThemedAlert } from '#/features/auth/ui/themed-alert'
+import { RequirePermission } from '#/features/auth/ui/require-permission'
+import { usePermissions } from '#/features/auth/model/use-permissions'
+import { Breadcrumbs } from '#/components/breadcrumbs'
+import { serializeCollectionForm } from '../lib/field-form'
+import { useCollections } from '../model/use-collections'
 
 export function CollectionsList() {
-    const navigate = useNavigate();
-    const { collections, loading, error, refetch } = useCollections();
-    const { has } = usePermissions();
-    const canCreate = has('collections:create');
-    const canDelete = has('collections:delete');
+    const navigate = useNavigate()
+    const { collections, loading, error, refetch } = useCollections()
+    const { has } = usePermissions()
+    const canCreate = has('collections:create')
+    const canDelete = has('collections:delete')
 
-    const [name, setName] = useState('');
-    const [description, setDescription] = useState('');
-    const [submitting, setSubmitting] = useState(false);
-    const [actionError, setActionError] = useState<string | null>(null);
+    const [name, setName] = useState('')
+    const [description, setDescription] = useState('')
+    const [submitting, setSubmitting] = useState(false)
+    const [actionError, setActionError] = useState<string | null>(null)
 
     const sorted = useMemo(
-        () => [...collections].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)),
+        () =>
+            [...collections].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)),
         [collections],
-    );
+    )
 
     const createCollection = async () => {
-        const result = serializeCollectionForm({ name, description });
+        const result = serializeCollectionForm({ name, description })
         if (!result.ok) {
-            setActionError(result.error);
-            return;
+            setActionError(result.error)
+            return
         }
-        setSubmitting(true);
-        setActionError(null);
+        setSubmitting(true)
+        setActionError(null)
         try {
-            await apiClient.createCollection(result.payload);
-            setName('');
-            setDescription('');
-            await refetch();
+            await apiClient.createCollection(result.payload)
+            setName('')
+            setDescription('')
+            await refetch()
         } catch (err) {
-            setActionError(getApiErrorMessage(err) ?? 'Unable to create collection right now.');
+            setActionError(
+                getApiErrorMessage(err) ?? 'Unable to create collection right now.',
+            )
         } finally {
-            setSubmitting(false);
+            setSubmitting(false)
         }
-    };
+    }
 
     const removeCollection = async (collectionId: string) => {
         if (
             !window.confirm(
-                'Deleting this collection will delete all of its fields and records. Continue?',
+                'Deleting this table will delete all of its fields and records. Continue?',
             )
         ) {
-            return;
+            return
         }
-        setActionError(null);
+        setActionError(null)
         try {
-            await apiClient.deleteCollection(collectionId);
-            await refetch();
+            await apiClient.deleteCollection(collectionId)
+            await refetch()
         } catch (err) {
             setActionError(
-                getApiErrorMessage(err) ?? 'Unable to delete collection right now.',
-            );
+                getApiErrorMessage(err) ?? 'Unable to delete table right now.',
+            )
         }
-    };
+    }
 
     return (
         <div className="mx-auto flex w-full max-w-5xl flex-col gap-6">
-            <Breadcrumbs items={[{ label: 'Collections' }]} />
+            <Breadcrumbs items={[{ label: 'Tables' }]} />
             <Card className="border border-border/80 bg-surface p-5 sm:p-6">
                 <Card.Header className="flex flex-col items-start gap-2 p-0">
                     <Card.Title className="font-display text-3xl font-extrabold text-black">
-                        Collections
+                        Tables
                     </Card.Title>
                     <Card.Description className="text-sm text-muted">
-                        Define the data model workflows can read from and write to.
+                        Define the data model automations can read from and write to.
                     </Card.Description>
                 </Card.Header>
                 <Card.Content className="mt-5 space-y-4 p-0">
@@ -83,19 +86,21 @@ export function CollectionsList() {
                         <form
                             className="grid gap-3 sm:grid-cols-[1fr_1fr_auto]"
                             onSubmit={(event) => {
-                                event.preventDefault();
-                                void createCollection();
+                                event.preventDefault()
+                                void createCollection()
                             }}
                         >
                             <TextField isRequired variant="secondary">
-                                <Label className="text-sm font-semibold text-foreground">Name</Label>
+                                <Label className="text-sm font-semibold text-foreground">
+                                    Name
+                                </Label>
                                 <Input
                                     className="h-11 border-border/90 bg-background"
                                     placeholder="customers"
                                     value={name}
                                     onChange={(event) => {
-                                        setName(event.target.value);
-                                        setActionError(null);
+                                        setName(event.target.value)
+                                        setActionError(null)
                                     }}
                                 />
                             </TextField>
@@ -108,8 +113,8 @@ export function CollectionsList() {
                                     placeholder="Records for each customer"
                                     value={description}
                                     onChange={(event) => {
-                                        setDescription(event.target.value);
-                                        setActionError(null);
+                                        setDescription(event.target.value)
+                                        setActionError(null)
                                     }}
                                 />
                             </TextField>
@@ -120,17 +125,25 @@ export function CollectionsList() {
                                     className="h-11 w-full sm:w-auto"
                                     isDisabled={submitting || !canCreate}
                                 >
-                                    {submitting ? 'Creating...' : 'New collection'}
+                                    {submitting ? 'Creating...' : 'New table'}
                                 </Button>
                             </div>
                         </form>
                     </RequirePermission>
 
                     {actionError ? (
-                        <ThemedAlert status="danger" title="Action failed" description={actionError} />
+                        <ThemedAlert
+                            status="danger"
+                            title="Action failed"
+                            description={actionError}
+                        />
                     ) : null}
                     {error ? (
-                        <ThemedAlert status="danger" title="Load failed" description={error} />
+                        <ThemedAlert
+                            status="danger"
+                            title="Load failed"
+                            description={error}
+                        />
                     ) : null}
                 </Card.Content>
             </Card>
@@ -139,11 +152,11 @@ export function CollectionsList() {
                 <Card.Content className="space-y-4 p-0">
                     {loading ? (
                         <p className="text-sm uppercase tracking-[0.14em] text-muted">
-                            Loading collections...
+                            Loading tables...
                         </p>
                     ) : sorted.length === 0 ? (
                         <p className="text-sm text-muted">
-                            No collections yet. Create one above to get started.
+                            No tables yet. Create one above to get started.
                         </p>
                     ) : (
                         <ul className="space-y-3">
@@ -158,7 +171,8 @@ export function CollectionsList() {
                                                 {collection.name}
                                             </p>
                                             <span className="text-xs text-muted">
-                                                Updated {new Date(collection.updatedAt).toLocaleString()}
+                                                Updated{' '}
+                                                {new Date(collection.updatedAt).toLocaleString()}
                                             </span>
                                             {collection.description ? (
                                                 <p className="text-sm leading-6 text-muted">
@@ -172,8 +186,8 @@ export function CollectionsList() {
                                                 variant="outline"
                                                 onPress={() =>
                                                     void navigate({
-                                                        to: '/collections/$collectionId',
-                                                        params: { collectionId: collection.id },
+                                                        to: '/tables/$tableId',
+                                                        params: { tableId: collection.id },
                                                     })
                                                 }
                                             >
@@ -196,5 +210,5 @@ export function CollectionsList() {
                 </Card.Content>
             </Card>
         </div>
-    );
+    )
 }

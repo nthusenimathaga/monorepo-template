@@ -2,7 +2,7 @@ import { Button } from '@heroui/react';
 import { useNavigate } from '@tanstack/react-router';
 
 interface ForbiddenProps {
-    /** Optional contextual message, e.g. "You can't publish workflows." */
+    /** Optional contextual message, e.g. "You can't activate workflows." */
     message?: string;
 }
 

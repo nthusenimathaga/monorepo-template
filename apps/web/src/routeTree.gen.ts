@@ -12,21 +12,32 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as DashboardRouteImport } from './routes/dashboard'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as WorkflowsIndexRouteImport } from './routes/workflows/index'
+import { Route as TablesIndexRouteImport } from './routes/tables/index'
 import { Route as SettingsIndexRouteImport } from './routes/settings/index'
 import { Route as SecretsIndexRouteImport } from './routes/secrets/index'
+import { Route as IntegrationsIndexRouteImport } from './routes/integrations/index'
 import { Route as CollectionsIndexRouteImport } from './routes/collections/index'
+import { Route as AutomationsIndexRouteImport } from './routes/automations/index'
+import { Route as ActivityIndexRouteImport } from './routes/activity/index'
 import { Route as AuthResetPasswordRouteImport } from './routes/auth/reset-password'
 import { Route as AuthRegisterRouteImport } from './routes/auth/register'
 import { Route as AuthLoginRouteImport } from './routes/auth/login'
 import { Route as AuthForgotPasswordRouteImport } from './routes/auth/forgot-password'
 import { Route as WorkflowsWorkflowIdIndexRouteImport } from './routes/workflows/$workflowId/index'
+import { Route as TablesTableIdIndexRouteImport } from './routes/tables/$tableId/index'
 import { Route as CollectionsCollectionIdIndexRouteImport } from './routes/collections/$collectionId/index'
+import { Route as AutomationsAutomationIdIndexRouteImport } from './routes/automations/$automationId/index'
+import { Route as ActivityRunIdIndexRouteImport } from './routes/activity/$runId/index'
 import { Route as WorkflowsWorkflowIdRunsIndexRouteImport } from './routes/workflows/$workflowId/runs/index'
 import { Route as WorkflowsWorkflowIdVersionsNewRouteImport } from './routes/workflows/$workflowId/versions/new'
 import { Route as WorkflowsWorkflowIdTriggersNewRouteImport } from './routes/workflows/$workflowId/triggers/new'
+import { Route as TablesTableIdFieldsNewRouteImport } from './routes/tables/$tableId/fields/new'
 import { Route as CollectionsCollectionIdFieldsNewRouteImport } from './routes/collections/$collectionId/fields/new'
+import { Route as AutomationsAutomationIdVersionsNewRouteImport } from './routes/automations/$automationId/versions/new'
+import { Route as AutomationsAutomationIdTriggersNewRouteImport } from './routes/automations/$automationId/triggers/new'
 import { Route as WorkflowsWorkflowIdRunsRunIdIndexRouteImport } from './routes/workflows/$workflowId/runs/$runId/index'
 import { Route as WorkflowsWorkflowIdTriggersTriggerIdEditRouteImport } from './routes/workflows/$workflowId/triggers/$triggerId/edit'
+import { Route as AutomationsAutomationIdTriggersTriggerIdEditRouteImport } from './routes/automations/$automationId/triggers/$triggerId/edit'
 
 const DashboardRoute = DashboardRouteImport.update({
   id: '/dashboard',
@@ -43,6 +54,11 @@ const WorkflowsIndexRoute = WorkflowsIndexRouteImport.update({
   path: '/workflows/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const TablesIndexRoute = TablesIndexRouteImport.update({
+  id: '/tables/',
+  path: '/tables/',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const SettingsIndexRoute = SettingsIndexRouteImport.update({
   id: '/settings/',
   path: '/settings/',
@@ -53,9 +69,24 @@ const SecretsIndexRoute = SecretsIndexRouteImport.update({
   path: '/secrets/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const IntegrationsIndexRoute = IntegrationsIndexRouteImport.update({
+  id: '/integrations/',
+  path: '/integrations/',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const CollectionsIndexRoute = CollectionsIndexRouteImport.update({
   id: '/collections/',
   path: '/collections/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AutomationsIndexRoute = AutomationsIndexRouteImport.update({
+  id: '/automations/',
+  path: '/automations/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ActivityIndexRoute = ActivityIndexRouteImport.update({
+  id: '/activity/',
+  path: '/activity/',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AuthResetPasswordRoute = AuthResetPasswordRouteImport.update({
@@ -84,12 +115,28 @@ const WorkflowsWorkflowIdIndexRoute =
     path: '/workflows/$workflowId/',
     getParentRoute: () => rootRouteImport,
   } as any)
+const TablesTableIdIndexRoute = TablesTableIdIndexRouteImport.update({
+  id: '/tables/$tableId/',
+  path: '/tables/$tableId/',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const CollectionsCollectionIdIndexRoute =
   CollectionsCollectionIdIndexRouteImport.update({
     id: '/collections/$collectionId/',
     path: '/collections/$collectionId/',
     getParentRoute: () => rootRouteImport,
   } as any)
+const AutomationsAutomationIdIndexRoute =
+  AutomationsAutomationIdIndexRouteImport.update({
+    id: '/automations/$automationId/',
+    path: '/automations/$automationId/',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ActivityRunIdIndexRoute = ActivityRunIdIndexRouteImport.update({
+  id: '/activity/$runId/',
+  path: '/activity/$runId/',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const WorkflowsWorkflowIdRunsIndexRoute =
   WorkflowsWorkflowIdRunsIndexRouteImport.update({
     id: '/workflows/$workflowId/runs/',
@@ -108,10 +155,27 @@ const WorkflowsWorkflowIdTriggersNewRoute =
     path: '/workflows/$workflowId/triggers/new',
     getParentRoute: () => rootRouteImport,
   } as any)
+const TablesTableIdFieldsNewRoute = TablesTableIdFieldsNewRouteImport.update({
+  id: '/tables/$tableId/fields/new',
+  path: '/tables/$tableId/fields/new',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const CollectionsCollectionIdFieldsNewRoute =
   CollectionsCollectionIdFieldsNewRouteImport.update({
     id: '/collections/$collectionId/fields/new',
     path: '/collections/$collectionId/fields/new',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const AutomationsAutomationIdVersionsNewRoute =
+  AutomationsAutomationIdVersionsNewRouteImport.update({
+    id: '/automations/$automationId/versions/new',
+    path: '/automations/$automationId/versions/new',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const AutomationsAutomationIdTriggersNewRoute =
+  AutomationsAutomationIdTriggersNewRouteImport.update({
+    id: '/automations/$automationId/triggers/new',
+    path: '/automations/$automationId/triggers/new',
     getParentRoute: () => rootRouteImport,
   } as any)
 const WorkflowsWorkflowIdRunsRunIdIndexRoute =
@@ -126,6 +190,12 @@ const WorkflowsWorkflowIdTriggersTriggerIdEditRoute =
     path: '/workflows/$workflowId/triggers/$triggerId/edit',
     getParentRoute: () => rootRouteImport,
   } as any)
+const AutomationsAutomationIdTriggersTriggerIdEditRoute =
+  AutomationsAutomationIdTriggersTriggerIdEditRouteImport.update({
+    id: '/automations/$automationId/triggers/$triggerId/edit',
+    path: '/automations/$automationId/triggers/$triggerId/edit',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -134,16 +204,27 @@ export interface FileRoutesByFullPath {
   '/auth/login': typeof AuthLoginRoute
   '/auth/register': typeof AuthRegisterRoute
   '/auth/reset-password': typeof AuthResetPasswordRoute
+  '/activity/': typeof ActivityIndexRoute
+  '/automations/': typeof AutomationsIndexRoute
   '/collections/': typeof CollectionsIndexRoute
+  '/integrations/': typeof IntegrationsIndexRoute
   '/secrets/': typeof SecretsIndexRoute
   '/settings/': typeof SettingsIndexRoute
+  '/tables/': typeof TablesIndexRoute
   '/workflows/': typeof WorkflowsIndexRoute
+  '/activity/$runId/': typeof ActivityRunIdIndexRoute
+  '/automations/$automationId/': typeof AutomationsAutomationIdIndexRoute
   '/collections/$collectionId/': typeof CollectionsCollectionIdIndexRoute
+  '/tables/$tableId/': typeof TablesTableIdIndexRoute
   '/workflows/$workflowId/': typeof WorkflowsWorkflowIdIndexRoute
+  '/automations/$automationId/triggers/new': typeof AutomationsAutomationIdTriggersNewRoute
+  '/automations/$automationId/versions/new': typeof AutomationsAutomationIdVersionsNewRoute
   '/collections/$collectionId/fields/new': typeof CollectionsCollectionIdFieldsNewRoute
+  '/tables/$tableId/fields/new': typeof TablesTableIdFieldsNewRoute
   '/workflows/$workflowId/triggers/new': typeof WorkflowsWorkflowIdTriggersNewRoute
   '/workflows/$workflowId/versions/new': typeof WorkflowsWorkflowIdVersionsNewRoute
   '/workflows/$workflowId/runs/': typeof WorkflowsWorkflowIdRunsIndexRoute
+  '/automations/$automationId/triggers/$triggerId/edit': typeof AutomationsAutomationIdTriggersTriggerIdEditRoute
   '/workflows/$workflowId/triggers/$triggerId/edit': typeof WorkflowsWorkflowIdTriggersTriggerIdEditRoute
   '/workflows/$workflowId/runs/$runId/': typeof WorkflowsWorkflowIdRunsRunIdIndexRoute
 }
@@ -154,16 +235,27 @@ export interface FileRoutesByTo {
   '/auth/login': typeof AuthLoginRoute
   '/auth/register': typeof AuthRegisterRoute
   '/auth/reset-password': typeof AuthResetPasswordRoute
+  '/activity': typeof ActivityIndexRoute
+  '/automations': typeof AutomationsIndexRoute
   '/collections': typeof CollectionsIndexRoute
+  '/integrations': typeof IntegrationsIndexRoute
   '/secrets': typeof SecretsIndexRoute
   '/settings': typeof SettingsIndexRoute
+  '/tables': typeof TablesIndexRoute
   '/workflows': typeof WorkflowsIndexRoute
+  '/activity/$runId': typeof ActivityRunIdIndexRoute
+  '/automations/$automationId': typeof AutomationsAutomationIdIndexRoute
   '/collections/$collectionId': typeof CollectionsCollectionIdIndexRoute
+  '/tables/$tableId': typeof TablesTableIdIndexRoute
   '/workflows/$workflowId': typeof WorkflowsWorkflowIdIndexRoute
+  '/automations/$automationId/triggers/new': typeof AutomationsAutomationIdTriggersNewRoute
+  '/automations/$automationId/versions/new': typeof AutomationsAutomationIdVersionsNewRoute
   '/collections/$collectionId/fields/new': typeof CollectionsCollectionIdFieldsNewRoute
+  '/tables/$tableId/fields/new': typeof TablesTableIdFieldsNewRoute
   '/workflows/$workflowId/triggers/new': typeof WorkflowsWorkflowIdTriggersNewRoute
   '/workflows/$workflowId/versions/new': typeof WorkflowsWorkflowIdVersionsNewRoute
   '/workflows/$workflowId/runs': typeof WorkflowsWorkflowIdRunsIndexRoute
+  '/automations/$automationId/triggers/$triggerId/edit': typeof AutomationsAutomationIdTriggersTriggerIdEditRoute
   '/workflows/$workflowId/triggers/$triggerId/edit': typeof WorkflowsWorkflowIdTriggersTriggerIdEditRoute
   '/workflows/$workflowId/runs/$runId': typeof WorkflowsWorkflowIdRunsRunIdIndexRoute
 }
@@ -175,16 +267,27 @@ export interface FileRoutesById {
   '/auth/login': typeof AuthLoginRoute
   '/auth/register': typeof AuthRegisterRoute
   '/auth/reset-password': typeof AuthResetPasswordRoute
+  '/activity/': typeof ActivityIndexRoute
+  '/automations/': typeof AutomationsIndexRoute
   '/collections/': typeof CollectionsIndexRoute
+  '/integrations/': typeof IntegrationsIndexRoute
   '/secrets/': typeof SecretsIndexRoute
   '/settings/': typeof SettingsIndexRoute
+  '/tables/': typeof TablesIndexRoute
   '/workflows/': typeof WorkflowsIndexRoute
+  '/activity/$runId/': typeof ActivityRunIdIndexRoute
+  '/automations/$automationId/': typeof AutomationsAutomationIdIndexRoute
   '/collections/$collectionId/': typeof CollectionsCollectionIdIndexRoute
+  '/tables/$tableId/': typeof TablesTableIdIndexRoute
   '/workflows/$workflowId/': typeof WorkflowsWorkflowIdIndexRoute
+  '/automations/$automationId/triggers/new': typeof AutomationsAutomationIdTriggersNewRoute
+  '/automations/$automationId/versions/new': typeof AutomationsAutomationIdVersionsNewRoute
   '/collections/$collectionId/fields/new': typeof CollectionsCollectionIdFieldsNewRoute
+  '/tables/$tableId/fields/new': typeof TablesTableIdFieldsNewRoute
   '/workflows/$workflowId/triggers/new': typeof WorkflowsWorkflowIdTriggersNewRoute
   '/workflows/$workflowId/versions/new': typeof WorkflowsWorkflowIdVersionsNewRoute
   '/workflows/$workflowId/runs/': typeof WorkflowsWorkflowIdRunsIndexRoute
+  '/automations/$automationId/triggers/$triggerId/edit': typeof AutomationsAutomationIdTriggersTriggerIdEditRoute
   '/workflows/$workflowId/triggers/$triggerId/edit': typeof WorkflowsWorkflowIdTriggersTriggerIdEditRoute
   '/workflows/$workflowId/runs/$runId/': typeof WorkflowsWorkflowIdRunsRunIdIndexRoute
 }
@@ -197,16 +300,27 @@ export interface FileRouteTypes {
     | '/auth/login'
     | '/auth/register'
     | '/auth/reset-password'
+    | '/activity/'
+    | '/automations/'
     | '/collections/'
+    | '/integrations/'
     | '/secrets/'
     | '/settings/'
+    | '/tables/'
     | '/workflows/'
+    | '/activity/$runId/'
+    | '/automations/$automationId/'
     | '/collections/$collectionId/'
+    | '/tables/$tableId/'
     | '/workflows/$workflowId/'
+    | '/automations/$automationId/triggers/new'
+    | '/automations/$automationId/versions/new'
     | '/collections/$collectionId/fields/new'
+    | '/tables/$tableId/fields/new'
     | '/workflows/$workflowId/triggers/new'
     | '/workflows/$workflowId/versions/new'
     | '/workflows/$workflowId/runs/'
+    | '/automations/$automationId/triggers/$triggerId/edit'
     | '/workflows/$workflowId/triggers/$triggerId/edit'
     | '/workflows/$workflowId/runs/$runId/'
   fileRoutesByTo: FileRoutesByTo
@@ -217,16 +331,27 @@ export interface FileRouteTypes {
     | '/auth/login'
     | '/auth/register'
     | '/auth/reset-password'
+    | '/activity'
+    | '/automations'
     | '/collections'
+    | '/integrations'
     | '/secrets'
     | '/settings'
+    | '/tables'
     | '/workflows'
+    | '/activity/$runId'
+    | '/automations/$automationId'
     | '/collections/$collectionId'
+    | '/tables/$tableId'
     | '/workflows/$workflowId'
+    | '/automations/$automationId/triggers/new'
+    | '/automations/$automationId/versions/new'
     | '/collections/$collectionId/fields/new'
+    | '/tables/$tableId/fields/new'
     | '/workflows/$workflowId/triggers/new'
     | '/workflows/$workflowId/versions/new'
     | '/workflows/$workflowId/runs'
+    | '/automations/$automationId/triggers/$triggerId/edit'
     | '/workflows/$workflowId/triggers/$triggerId/edit'
     | '/workflows/$workflowId/runs/$runId'
   id:
@@ -237,16 +362,27 @@ export interface FileRouteTypes {
     | '/auth/login'
     | '/auth/register'
     | '/auth/reset-password'
+    | '/activity/'
+    | '/automations/'
     | '/collections/'
+    | '/integrations/'
     | '/secrets/'
     | '/settings/'
+    | '/tables/'
     | '/workflows/'
+    | '/activity/$runId/'
+    | '/automations/$automationId/'
     | '/collections/$collectionId/'
+    | '/tables/$tableId/'
     | '/workflows/$workflowId/'
+    | '/automations/$automationId/triggers/new'
+    | '/automations/$automationId/versions/new'
     | '/collections/$collectionId/fields/new'
+    | '/tables/$tableId/fields/new'
     | '/workflows/$workflowId/triggers/new'
     | '/workflows/$workflowId/versions/new'
     | '/workflows/$workflowId/runs/'
+    | '/automations/$automationId/triggers/$triggerId/edit'
     | '/workflows/$workflowId/triggers/$triggerId/edit'
     | '/workflows/$workflowId/runs/$runId/'
   fileRoutesById: FileRoutesById
@@ -258,16 +394,27 @@ export interface RootRouteChildren {
   AuthLoginRoute: typeof AuthLoginRoute
   AuthRegisterRoute: typeof AuthRegisterRoute
   AuthResetPasswordRoute: typeof AuthResetPasswordRoute
+  ActivityIndexRoute: typeof ActivityIndexRoute
+  AutomationsIndexRoute: typeof AutomationsIndexRoute
   CollectionsIndexRoute: typeof CollectionsIndexRoute
+  IntegrationsIndexRoute: typeof IntegrationsIndexRoute
   SecretsIndexRoute: typeof SecretsIndexRoute
   SettingsIndexRoute: typeof SettingsIndexRoute
+  TablesIndexRoute: typeof TablesIndexRoute
   WorkflowsIndexRoute: typeof WorkflowsIndexRoute
+  ActivityRunIdIndexRoute: typeof ActivityRunIdIndexRoute
+  AutomationsAutomationIdIndexRoute: typeof AutomationsAutomationIdIndexRoute
   CollectionsCollectionIdIndexRoute: typeof CollectionsCollectionIdIndexRoute
+  TablesTableIdIndexRoute: typeof TablesTableIdIndexRoute
   WorkflowsWorkflowIdIndexRoute: typeof WorkflowsWorkflowIdIndexRoute
+  AutomationsAutomationIdTriggersNewRoute: typeof AutomationsAutomationIdTriggersNewRoute
+  AutomationsAutomationIdVersionsNewRoute: typeof AutomationsAutomationIdVersionsNewRoute
   CollectionsCollectionIdFieldsNewRoute: typeof CollectionsCollectionIdFieldsNewRoute
+  TablesTableIdFieldsNewRoute: typeof TablesTableIdFieldsNewRoute
   WorkflowsWorkflowIdTriggersNewRoute: typeof WorkflowsWorkflowIdTriggersNewRoute
   WorkflowsWorkflowIdVersionsNewRoute: typeof WorkflowsWorkflowIdVersionsNewRoute
   WorkflowsWorkflowIdRunsIndexRoute: typeof WorkflowsWorkflowIdRunsIndexRoute
+  AutomationsAutomationIdTriggersTriggerIdEditRoute: typeof AutomationsAutomationIdTriggersTriggerIdEditRoute
   WorkflowsWorkflowIdTriggersTriggerIdEditRoute: typeof WorkflowsWorkflowIdTriggersTriggerIdEditRoute
   WorkflowsWorkflowIdRunsRunIdIndexRoute: typeof WorkflowsWorkflowIdRunsRunIdIndexRoute
 }
@@ -295,6 +442,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof WorkflowsIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/tables/': {
+      id: '/tables/'
+      path: '/tables'
+      fullPath: '/tables/'
+      preLoaderRoute: typeof TablesIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/settings/': {
       id: '/settings/'
       path: '/settings'
@@ -309,11 +463,32 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SecretsIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/integrations/': {
+      id: '/integrations/'
+      path: '/integrations'
+      fullPath: '/integrations/'
+      preLoaderRoute: typeof IntegrationsIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/collections/': {
       id: '/collections/'
       path: '/collections'
       fullPath: '/collections/'
       preLoaderRoute: typeof CollectionsIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/automations/': {
+      id: '/automations/'
+      path: '/automations'
+      fullPath: '/automations/'
+      preLoaderRoute: typeof AutomationsIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/activity/': {
+      id: '/activity/'
+      path: '/activity'
+      fullPath: '/activity/'
+      preLoaderRoute: typeof ActivityIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/auth/reset-password': {
@@ -351,11 +526,32 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof WorkflowsWorkflowIdIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/tables/$tableId/': {
+      id: '/tables/$tableId/'
+      path: '/tables/$tableId'
+      fullPath: '/tables/$tableId/'
+      preLoaderRoute: typeof TablesTableIdIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/collections/$collectionId/': {
       id: '/collections/$collectionId/'
       path: '/collections/$collectionId'
       fullPath: '/collections/$collectionId/'
       preLoaderRoute: typeof CollectionsCollectionIdIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/automations/$automationId/': {
+      id: '/automations/$automationId/'
+      path: '/automations/$automationId'
+      fullPath: '/automations/$automationId/'
+      preLoaderRoute: typeof AutomationsAutomationIdIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/activity/$runId/': {
+      id: '/activity/$runId/'
+      path: '/activity/$runId'
+      fullPath: '/activity/$runId/'
+      preLoaderRoute: typeof ActivityRunIdIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/workflows/$workflowId/runs/': {
@@ -379,11 +575,32 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof WorkflowsWorkflowIdTriggersNewRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/tables/$tableId/fields/new': {
+      id: '/tables/$tableId/fields/new'
+      path: '/tables/$tableId/fields/new'
+      fullPath: '/tables/$tableId/fields/new'
+      preLoaderRoute: typeof TablesTableIdFieldsNewRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/collections/$collectionId/fields/new': {
       id: '/collections/$collectionId/fields/new'
       path: '/collections/$collectionId/fields/new'
       fullPath: '/collections/$collectionId/fields/new'
       preLoaderRoute: typeof CollectionsCollectionIdFieldsNewRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/automations/$automationId/versions/new': {
+      id: '/automations/$automationId/versions/new'
+      path: '/automations/$automationId/versions/new'
+      fullPath: '/automations/$automationId/versions/new'
+      preLoaderRoute: typeof AutomationsAutomationIdVersionsNewRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/automations/$automationId/triggers/new': {
+      id: '/automations/$automationId/triggers/new'
+      path: '/automations/$automationId/triggers/new'
+      fullPath: '/automations/$automationId/triggers/new'
+      preLoaderRoute: typeof AutomationsAutomationIdTriggersNewRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/workflows/$workflowId/runs/$runId/': {
@@ -400,6 +617,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof WorkflowsWorkflowIdTriggersTriggerIdEditRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/automations/$automationId/triggers/$triggerId/edit': {
+      id: '/automations/$automationId/triggers/$triggerId/edit'
+      path: '/automations/$automationId/triggers/$triggerId/edit'
+      fullPath: '/automations/$automationId/triggers/$triggerId/edit'
+      preLoaderRoute: typeof AutomationsAutomationIdTriggersTriggerIdEditRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -410,16 +634,30 @@ const rootRouteChildren: RootRouteChildren = {
   AuthLoginRoute: AuthLoginRoute,
   AuthRegisterRoute: AuthRegisterRoute,
   AuthResetPasswordRoute: AuthResetPasswordRoute,
+  ActivityIndexRoute: ActivityIndexRoute,
+  AutomationsIndexRoute: AutomationsIndexRoute,
   CollectionsIndexRoute: CollectionsIndexRoute,
+  IntegrationsIndexRoute: IntegrationsIndexRoute,
   SecretsIndexRoute: SecretsIndexRoute,
   SettingsIndexRoute: SettingsIndexRoute,
+  TablesIndexRoute: TablesIndexRoute,
   WorkflowsIndexRoute: WorkflowsIndexRoute,
+  ActivityRunIdIndexRoute: ActivityRunIdIndexRoute,
+  AutomationsAutomationIdIndexRoute: AutomationsAutomationIdIndexRoute,
   CollectionsCollectionIdIndexRoute: CollectionsCollectionIdIndexRoute,
+  TablesTableIdIndexRoute: TablesTableIdIndexRoute,
   WorkflowsWorkflowIdIndexRoute: WorkflowsWorkflowIdIndexRoute,
+  AutomationsAutomationIdTriggersNewRoute:
+    AutomationsAutomationIdTriggersNewRoute,
+  AutomationsAutomationIdVersionsNewRoute:
+    AutomationsAutomationIdVersionsNewRoute,
   CollectionsCollectionIdFieldsNewRoute: CollectionsCollectionIdFieldsNewRoute,
+  TablesTableIdFieldsNewRoute: TablesTableIdFieldsNewRoute,
   WorkflowsWorkflowIdTriggersNewRoute: WorkflowsWorkflowIdTriggersNewRoute,
   WorkflowsWorkflowIdVersionsNewRoute: WorkflowsWorkflowIdVersionsNewRoute,
   WorkflowsWorkflowIdRunsIndexRoute: WorkflowsWorkflowIdRunsIndexRoute,
+  AutomationsAutomationIdTriggersTriggerIdEditRoute:
+    AutomationsAutomationIdTriggersTriggerIdEditRoute,
   WorkflowsWorkflowIdTriggersTriggerIdEditRoute:
     WorkflowsWorkflowIdTriggersTriggerIdEditRoute,
   WorkflowsWorkflowIdRunsRunIdIndexRoute:

@@ -14,6 +14,11 @@ function statusTone(status: string) {
     return 'bg-muted/15 text-muted border-border';
 }
 
+function statusLabel(status: string) {
+    if (status === 'archived') return 'paused';
+    return status;
+}
+
 export function WorkflowList() {
     const navigate = useNavigate();
     const { workflows, loading, loadingMore, error, hasMore, refetch, loadMore } = useWorkflows();
@@ -77,12 +82,12 @@ export function WorkflowList() {
 
     return (
         <div className="mx-auto flex w-full max-w-5xl flex-col gap-6">
-            <Breadcrumbs items={[{ label: 'Workflows' }]} />
+            <Breadcrumbs items={[{ label: 'Automations' }]} />
             <Card className="border border-border/80 bg-surface p-5 sm:p-6">
                 <Card.Header className="flex flex-col items-start gap-2 p-0">
-                    <Card.Title className="font-display text-3xl font-extrabold text-black">Workflows</Card.Title>
+                    <Card.Title className="font-display text-3xl font-extrabold text-black">Automations</Card.Title>
                     <Card.Description className="text-sm text-muted">
-                        Create and manage workflow definitions for your tenant.
+                        Create and manage automations for your tenant.
                     </Card.Description>
                 </Card.Header>
                 <Card.Content className="mt-5 space-y-4 p-0">
@@ -120,7 +125,7 @@ export function WorkflowList() {
                             </TextField>
                             <div className="flex items-end">
                                 <Button type="submit" variant="primary" className="h-11 w-full sm:w-auto" isDisabled={submitting || !canCreate}>
-                                    {submitting ? 'Creating...' : 'New workflow'}
+                                    {submitting ? 'Creating...' : 'New automation'}
                                 </Button>
                             </div>
                         </form>
@@ -136,8 +141,8 @@ export function WorkflowList() {
                     <div className="flex flex-wrap items-center justify-between gap-3">
                         <p className="text-sm font-semibold text-foreground">
                             {showArchived
-                                ? `All workflows (${workflows.length})`
-                                : `Active workflows (${workflows.length - archivedCount})`}
+                                ? `All automations (${workflows.length})`
+                                : `Active automations (${workflows.length - archivedCount})`}
                         </p>
                         <label className="flex items-center gap-2 text-xs font-medium text-muted">
                             <input
@@ -150,9 +155,9 @@ export function WorkflowList() {
                         </label>
                     </div>
                     {loading ? (
-                        <p className="text-sm uppercase tracking-[0.14em] text-muted">Loading workflows...</p>
+                        <p className="text-sm uppercase tracking-[0.14em] text-muted">Loading automations...</p>
                     ) : sorted.length === 0 ? (
-                        <p className="text-sm text-muted">No workflows yet. Create one above to get started.</p>
+                        <p className="text-sm text-muted">No automations yet. Create one above to get started.</p>
                     ) : (
                         <ul className="space-y-3">
                             {sorted.map((workflow) => (
@@ -164,7 +169,7 @@ export function WorkflowList() {
                                                 <span
                                                     className={`inline-flex rounded-full border px-2.5 py-1 text-[11px] font-semibold uppercase tracking-[0.12em] ${statusTone(workflow.status)}`}
                                                 >
-                                                    {workflow.status}
+                                                    {statusLabel(workflow.status)}
                                                 </span>
                                                 <span className="text-xs text-muted">Updated {new Date(workflow.updatedAt).toLocaleString()}</span>
                                             </div>
@@ -176,7 +181,12 @@ export function WorkflowList() {
                                         <div className="flex items-center gap-2">
                                             <Button
                                                 variant="outline"
-                                                onPress={() => void navigate({ to: '/workflows/$workflowId', params: { workflowId: workflow.id } })}
+                                                onPress={() =>
+                                                    void navigate({
+                                                        to: '/automations/$automationId',
+                                                        params: { automationId: workflow.id },
+                                                    })
+                                                }
                                             >
                                                 Open
                                             </Button>

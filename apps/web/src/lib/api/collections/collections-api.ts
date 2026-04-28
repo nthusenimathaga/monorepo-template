@@ -5,15 +5,17 @@ import type {
     CollectionRecord,
     CreateCollectionInput,
     CreateFieldInput,
+    CreateRecordInput,
     Field,
     UpdateCollectionInput,
     UpdateFieldInput,
+    UpdateRecordInput,
 } from '../types/contracts';
 
 type JsonRequester =
     | Pick<HttpClient, 'requestJson'>
     | {
-        requestJson<T>(path: string, options?: ApiRequestOptions): Promise<T>;
+        requestJson: <T>(path: string, options?: ApiRequestOptions) => Promise<T>;
     };
 
 export class CollectionsApi {
@@ -84,6 +86,34 @@ export class CollectionsApi {
         const query = q.toString();
         return this.http.requestJson(
             `/api/collections/${collectionId}/records${query ? `?${query}` : ''}`,
+        );
+    }
+
+    createRecord(
+        collectionId: string,
+        body: CreateRecordInput,
+    ): Promise<{ record: CollectionRecord }> {
+        return this.http.requestJson(`/api/collections/${collectionId}/records`, {
+            method: 'POST',
+            body,
+        });
+    }
+
+    updateRecord(
+        collectionId: string,
+        recordId: string,
+        body: UpdateRecordInput,
+    ): Promise<{ record: CollectionRecord }> {
+        return this.http.requestJson(
+            `/api/collections/${collectionId}/records/${recordId}`,
+            { method: 'PUT', body },
+        );
+    }
+
+    deleteRecord(collectionId: string, recordId: string): Promise<void> {
+        return this.http.requestJson(
+            `/api/collections/${collectionId}/records/${recordId}`,
+            { method: 'DELETE' },
         );
     }
 }

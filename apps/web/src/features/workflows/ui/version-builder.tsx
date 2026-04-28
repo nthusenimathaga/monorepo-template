@@ -1,12 +1,12 @@
-import { useEffect, useMemo, useState } from 'react';
-import { Button, Card, Input, Label, TextField } from '@heroui/react';
-import { useNavigate } from '@tanstack/react-router';
-import { apiClient } from '#/lib/api/core/client';
-import { getApiErrorMessage } from '#/lib/api/core/errors';
-import { ThemedAlert } from '#/features/auth/ui/themed-alert';
-import { usePermissions } from '#/features/auth/model/use-permissions';
-import { Forbidden } from '#/features/auth/ui/forbidden';
-import type { Collection, TenantSecret } from '#/lib/api/types/contracts';
+import { useEffect, useMemo, useState } from 'react'
+import { Button, Card, Input, Label, TextField } from '@heroui/react'
+import { useNavigate } from '@tanstack/react-router'
+import { apiClient } from '#/lib/api/core/client'
+import { getApiErrorMessage } from '#/lib/api/core/errors'
+import { ThemedAlert } from '#/features/auth/ui/themed-alert'
+import { usePermissions } from '#/features/auth/model/use-permissions'
+import { Forbidden } from '#/features/auth/ui/forbidden'
+import type { Collection, TenantSecret } from '#/lib/api/types/contracts'
 import {
     ADDABLE_STEP_TYPES,
     STEP_TYPE_LABELS,
@@ -19,18 +19,18 @@ import {
     type DagDraft,
     type StepDraft,
     type StepIssue,
-} from '../lib/dag-draft';
-import { DependsOnPicker } from './version-builder/depends-on-picker';
-import { StepFormAiAgent } from './version-builder/step-form-ai-agent';
-import { StepFormSendMessage } from './version-builder/step-form-send-message';
-import { StepFormFetchData } from './version-builder/step-form-fetch-data';
-import { StepFormApiCall } from './version-builder/step-form-api-call';
-import { StepFormLoopRecords } from './version-builder/step-form-loop-records';
-import { StepFormCreateRecord } from './version-builder/step-form-create-record';
-import { StepFormUpdateRecord } from './version-builder/step-form-update-record';
-import { StepFormLogEvent } from './version-builder/step-form-log-event';
-import { StepFormCondition } from './version-builder/step-form-condition';
-import { StepFormDelay } from './version-builder/step-form-delay';
+} from '../lib/dag-draft'
+import { DependsOnPicker } from './version-builder/depends-on-picker'
+import { StepFormAiAgent } from './version-builder/step-form-ai-agent'
+import { StepFormSendMessage } from './version-builder/step-form-send-message'
+import { StepFormFetchData } from './version-builder/step-form-fetch-data'
+import { StepFormApiCall } from './version-builder/step-form-api-call'
+import { StepFormLoopRecords } from './version-builder/step-form-loop-records'
+import { StepFormCreateRecord } from './version-builder/step-form-create-record'
+import { StepFormUpdateRecord } from './version-builder/step-form-update-record'
+import { StepFormLogEvent } from './version-builder/step-form-log-event'
+import { StepFormCondition } from './version-builder/step-form-condition'
+import { StepFormDelay } from './version-builder/step-form-delay'
 
 // ---------------------------------------------------------------------------
 // Step type badge colours
@@ -48,10 +48,10 @@ const STEP_TYPE_COLOURS: Record<string, string> = {
     create_record: 'bg-success/20 text-success',
     update_record: 'bg-success/20 text-success',
     log_event: 'bg-muted/20 text-muted',
-};
+}
 
 function stepBadge(type: string): string {
-    return STEP_TYPE_COLOURS[type] ?? 'bg-muted/10 text-muted';
+    return STEP_TYPE_COLOURS[type] ?? 'bg-muted/10 text-muted'
 }
 
 // ---------------------------------------------------------------------------
@@ -67,57 +67,53 @@ function StepConfigForm({
     onChange,
     disabled,
 }: {
-    step: StepDraft;
-    allSteps: StepDraft[];
-    collections: Collection[];
-    secrets: TenantSecret[];
-    issues: Map<string, string>;
-    onChange: (config: Record<string, unknown>) => void;
-    disabled?: boolean;
+    step: StepDraft
+    allSteps: StepDraft[]
+    collections: Collection[]
+    secrets: TenantSecret[]
+    issues: Map<string, string>
+    onChange: (config: Record<string, unknown>) => void
+    disabled?: boolean
 }) {
-    const props = { config: step.config, onChange, issues, disabled };
+    const props = { config: step.config, onChange, issues, disabled }
 
     switch (step.type) {
         case 'ai_agent':
-            return <StepFormAiAgent {...props} />;
+            return <StepFormAiAgent {...props} />
         case 'send_message':
-            return <StepFormSendMessage {...props} />;
+            return <StepFormSendMessage {...props} />
         case 'fetch_data':
-            return <StepFormFetchData {...props} collections={collections} />;
+            return <StepFormFetchData {...props} collections={collections} />
         case 'api_call':
-            return <StepFormApiCall {...props} secrets={secrets} />;
+            return <StepFormApiCall {...props} secrets={secrets} />
         case 'loop_records':
-            return <StepFormLoopRecords {...props} collections={collections} />;
+            return <StepFormLoopRecords {...props} collections={collections} />
         case 'create_record':
-            return <StepFormCreateRecord {...props} collections={collections} />;
+            return <StepFormCreateRecord {...props} collections={collections} />
         case 'update_record':
-            return <StepFormUpdateRecord {...props} collections={collections} />;
+            return <StepFormUpdateRecord {...props} collections={collections} />
         case 'log_event':
-            return <StepFormLogEvent {...props} />;
+            return <StepFormLogEvent {...props} />
         case 'condition':
             return (
-                <StepFormCondition
-                    {...props}
-                    allSteps={allSteps}
-                    stepId={step.id}
-                />
-            );
+                <StepFormCondition {...props} allSteps={allSteps} stepId={step.id} />
+            )
         case 'delay':
-            return <StepFormDelay {...props} />;
+            return <StepFormDelay {...props} />
         case 'trigger':
             return (
                 <p className="text-sm text-muted">
-                    The trigger step is the entry point. Its config is managed through
-                    the Triggers tab.
+                    The trigger step is the entry point. Its config is managed through the
+                    Triggers tab.
                 </p>
-            );
+            )
         default:
             return (
                 <p className="text-sm text-muted">
                     No form available for step type{' '}
                     <code className="text-foreground">{step.type}</code>.
                 </p>
-            );
+            )
     }
 }
 
@@ -139,22 +135,25 @@ function StepCard({
     onMoveDown,
     disabled,
 }: {
-    step: StepDraft;
-    index: number;
-    total: number;
-    allSteps: StepDraft[];
-    collections: Collection[];
-    secrets: TenantSecret[];
-    stepIssues: StepIssue[];
-    onChange: (patch: Partial<StepDraft>) => void;
-    onRemove: () => void;
-    onMoveUp: () => void;
-    onMoveDown: () => void;
-    disabled?: boolean;
+    step: StepDraft
+    index: number
+    total: number
+    allSteps: StepDraft[]
+    collections: Collection[]
+    secrets: TenantSecret[]
+    stepIssues: StepIssue[]
+    onChange: (patch: Partial<StepDraft>) => void
+    onRemove: () => void
+    onMoveUp: () => void
+    onMoveDown: () => void
+    disabled?: boolean
 }) {
-    const [open, setOpen] = useState(true);
-    const issues = useMemo(() => issuesForStep(stepIssues, step.id), [stepIssues, step.id]);
-    const hasErrors = issues.size > 0;
+    const [open, setOpen] = useState(true)
+    const issues = useMemo(
+        () => issuesForStep(stepIssues, step.id),
+        [stepIssues, step.id],
+    )
+    const hasErrors = issues.size > 0
 
     return (
         <Card
@@ -178,7 +177,9 @@ function StepCard({
                 <span className="flex-1 truncate font-medium text-foreground">
                     {step.name || <span className="text-muted italic">Unnamed step</span>}
                 </span>
-                <code className="hidden shrink-0 text-xs text-muted/70 sm:block">{step.id}</code>
+                <code className="hidden shrink-0 text-xs text-muted/70 sm:block">
+                    {step.id}
+                </code>
                 {hasErrors && (
                     <span className="shrink-0 text-xs font-semibold text-danger">
                         {issues.size} error{issues.size > 1 ? 's' : ''}
@@ -191,10 +192,7 @@ function StepCard({
                 <div className="border-t border-border/60 px-4 pb-5 pt-4">
                     {/* Common step fields */}
                     <div className="mb-4 grid gap-3 sm:grid-cols-2">
-                        <TextField
-                            isDisabled={disabled}
-                            isInvalid={issues.has('id')}
-                        >
+                        <TextField isDisabled={disabled} isInvalid={issues.has('id')}>
                             <Label className="text-xs font-semibold uppercase tracking-wide text-muted">
                                 Step ID <span className="text-danger">*</span>
                             </Label>
@@ -221,7 +219,9 @@ function StepCard({
                                 onChange={(e) => onChange({ name: e.target.value })}
                             />
                             {issues.has('name') && (
-                                <p className="mt-0.5 text-xs text-danger">{issues.get('name')}</p>
+                                <p className="mt-0.5 text-xs text-danger">
+                                    {issues.get('name')}
+                                </p>
                             )}
                         </TextField>
 
@@ -303,7 +303,7 @@ function StepCard({
                 </div>
             )}
         </Card>
-    );
+    )
 }
 
 // ---------------------------------------------------------------------------
@@ -311,43 +311,55 @@ function StepCard({
 // ---------------------------------------------------------------------------
 
 export function VersionBuilder({ workflowId }: { workflowId: string }) {
-    const navigate = useNavigate();
-    const { has } = usePermissions();
-    const canSave = has('workflows:create');
+    const navigate = useNavigate()
+    const { has } = usePermissions()
+    const canSave = has('workflows:create')
 
-    const [draft, setDraft] = useState<DagDraft>(emptyDagDraft);
-    const [addType, setAddType] = useState<string>(ADDABLE_STEP_TYPES[0]);
-    const [stepIssues, setStepIssues] = useState<StepIssue[]>([]);
-    const [globalError, setGlobalError] = useState<string | null>(null);
-    const [submitError, setSubmitError] = useState<string | null>(null);
-    const [submitting, setSubmitting] = useState(false);
+    const [draft, setDraft] = useState<DagDraft>(emptyDagDraft)
+    const [addType, setAddType] = useState<string>(ADDABLE_STEP_TYPES[0])
+    const [stepIssues, setStepIssues] = useState<StepIssue[]>([])
+    const [globalError, setGlobalError] = useState<string | null>(null)
+    const [submitError, setSubmitError] = useState<string | null>(null)
+    const [submitting, setSubmitting] = useState(false)
 
     // JSON preview / import state
-    const [jsonMode, setJsonMode] = useState<'form' | 'preview' | 'import'>('form');
-    const [importText, setImportText] = useState('');
-    const [importError, setImportError] = useState<string | null>(null);
+    const [jsonMode, setJsonMode] = useState<'form' | 'preview' | 'import'>(
+        'form',
+    )
+    const [importText, setImportText] = useState('')
+    const [importError, setImportError] = useState<string | null>(null)
 
     // Contextual data for pickers
-    const [collections, setCollections] = useState<Collection[]>([]);
-    const [secrets, setSecrets] = useState<TenantSecret[]>([]);
+    const [collections, setCollections] = useState<Collection[]>([])
+    const [secrets, setSecrets] = useState<TenantSecret[]>([])
 
     useEffect(() => {
-        let cancelled = false;
+        let cancelled = false
         apiClient
             .listCollections()
-            .then((r) => { if (!cancelled) setCollections(r.collections); })
-            .catch(() => { /* best-effort */ });
+            .then((r) => {
+                if (!cancelled) setCollections(r.collections)
+            })
+            .catch(() => {
+                /* best-effort */
+            })
         apiClient
             .listSecrets()
-            .then((r) => { if (!cancelled) setSecrets(r.secrets); })
-            .catch(() => { /* best-effort */ });
-        return () => { cancelled = true; };
-    }, []);
+            .then((r) => {
+                if (!cancelled) setSecrets(r.secrets)
+            })
+            .catch(() => {
+                /* best-effort */
+            })
+        return () => {
+            cancelled = true
+        }
+    }, [])
 
     if (!canSave) {
         return (
             <Forbidden message="You need the workflows:create permission to author new versions." />
-        );
+        )
     }
 
     // ---------------------------------------------------------------------------
@@ -357,22 +369,22 @@ export function VersionBuilder({ workflowId }: { workflowId: string }) {
     const updateStep = (index: number, patch: Partial<StepDraft>) => {
         setDraft((prev) => ({
             steps: prev.steps.map((s, i) => (i === index ? { ...s, ...patch } : s)),
-        }));
-    };
+        }))
+    }
 
     const removeStep = (index: number) => {
-        setDraft((prev) => ({ steps: prev.steps.filter((_, i) => i !== index) }));
-    };
+        setDraft((prev) => ({ steps: prev.steps.filter((_, i) => i !== index) }))
+    }
 
     const moveStep = (index: number, direction: 'up' | 'down') => {
         setDraft((prev) => {
-            const steps = [...prev.steps];
-            const target = direction === 'up' ? index - 1 : index + 1;
-            if (target < 0 || target >= steps.length) return prev;
-            [steps[index], steps[target]] = [steps[target]!, steps[index]!];
-            return { steps };
-        });
-    };
+            const steps = [...prev.steps]
+            const target = direction === 'up' ? index - 1 : index + 1
+            if (target < 0 || target >= steps.length) return prev
+                ;[steps[index], steps[target]] = [steps[target]!, steps[index]!]
+            return { steps }
+        })
+    }
 
     const addStep = () => {
         setDraft((prev) => ({
@@ -383,67 +395,75 @@ export function VersionBuilder({ workflowId }: { workflowId: string }) {
                     prev.steps.map((s) => s.id),
                 ),
             ],
-        }));
-    };
+        }))
+    }
 
     // ---------------------------------------------------------------------------
     // Submit
     // ---------------------------------------------------------------------------
 
     const handleSubmit = async (e: React.FormEvent) => {
-        e.preventDefault();
-        setStepIssues([]);
-        setGlobalError(null);
-        setSubmitError(null);
+        e.preventDefault()
+        setStepIssues([])
+        setGlobalError(null)
+        setSubmitError(null)
 
-        const result = validateAndSerialize(draft);
+        const result = validateAndSerialize(draft)
         if (!result.ok) {
-            setStepIssues(result.stepIssues);
-            setGlobalError(result.globalError ?? null);
+            setStepIssues(result.stepIssues)
+            setGlobalError(result.globalError ?? null)
             // Scroll to first error
-            return;
+            return
         }
 
-        setSubmitting(true);
+        setSubmitting(true)
         try {
-            await apiClient.createVersion(workflowId, result.dag);
-            void navigate({ to: '/workflows/$workflowId', params: { workflowId } });
+            await apiClient.createVersion(workflowId, result.dag)
+            void navigate({
+                to: '/automations/$automationId',
+                params: { automationId: workflowId },
+            })
         } catch (error) {
             setSubmitError(
-                getApiErrorMessage(error, 'Unable to save the new version. Please try again.'),
-            );
+                getApiErrorMessage(
+                    error,
+                    'Unable to save the new version. Please try again.',
+                ),
+            )
         } finally {
-            setSubmitting(false);
+            setSubmitting(false)
         }
-    };
+    }
 
     // ---------------------------------------------------------------------------
     // JSON import
     // ---------------------------------------------------------------------------
 
     const handleImport = () => {
-        setImportError(null);
-        let parsed: unknown;
+        setImportError(null)
+        let parsed: unknown
         try {
-            parsed = JSON.parse(importText);
+            parsed = JSON.parse(importText)
         } catch {
-            setImportError('Invalid JSON — fix the syntax and try again.');
-            return;
+            setImportError('Invalid JSON — fix the syntax and try again.')
+            return
         }
-        const steps = dagToStepDrafts(parsed);
+        const steps = dagToStepDrafts(parsed)
         if (!steps) {
-            setImportError('Could not parse steps from the JSON. Ensure the object has a `steps` array.');
-            return;
+            setImportError(
+                'Could not parse steps from the JSON. Ensure the object has a `steps` array.',
+            )
+            return
         }
-        setDraft({ steps });
-        setImportText('');
-        setJsonMode('form');
-    };
+        setDraft({ steps })
+        setImportText('')
+        setJsonMode('form')
+    }
 
     const previewJson = useMemo(
         () => JSON.stringify(serializeDraft(draft), null, 2),
         [draft],
-    );
+    )
 
     // ---------------------------------------------------------------------------
     // Render
@@ -453,7 +473,9 @@ export function VersionBuilder({ workflowId }: { workflowId: string }) {
         <div className="mx-auto flex w-full max-w-5xl flex-col gap-6">
             {/* Heading row */}
             <div className="flex flex-wrap items-center justify-between gap-3">
-                <h1 className="font-display text-3xl font-extrabold text-black">New version</h1>
+                <h1 className="font-display text-3xl font-extrabold text-black">
+                    New version
+                </h1>
                 <div className="flex gap-2">
                     {/* JSON mode toggle */}
                     <div className="inline-flex rounded-lg border border-border/90 bg-background p-0.5">
@@ -462,15 +484,19 @@ export function VersionBuilder({ workflowId }: { workflowId: string }) {
                                 key={mode}
                                 type="button"
                                 onClick={() => {
-                                    setJsonMode(mode);
-                                    setImportError(null);
+                                    setJsonMode(mode)
+                                    setImportError(null)
                                 }}
                                 className={`rounded-md px-3 py-1 text-xs font-semibold transition ${jsonMode === mode
-                                    ? 'bg-primary text-primary-foreground shadow-sm'
-                                    : 'text-muted hover:text-foreground'
+                                        ? 'bg-primary text-primary-foreground shadow-sm'
+                                        : 'text-muted hover:text-foreground'
                                     }`}
                             >
-                                {mode === 'form' ? 'Form' : mode === 'preview' ? 'Preview JSON' : 'Import JSON'}
+                                {mode === 'form'
+                                    ? 'Form'
+                                    : mode === 'preview'
+                                        ? 'Preview JSON'
+                                        : 'Import JSON'}
                             </button>
                         ))}
                     </div>
@@ -479,8 +505,8 @@ export function VersionBuilder({ workflowId }: { workflowId: string }) {
                         className="w-fit"
                         onPress={() =>
                             void navigate({
-                                to: '/workflows/$workflowId',
-                                params: { workflowId },
+                                to: '/automations/$automationId',
+                                params: { automationId: workflowId },
                             })
                         }
                     >
@@ -491,12 +517,20 @@ export function VersionBuilder({ workflowId }: { workflowId: string }) {
 
             {/* Server submit error */}
             {submitError && (
-                <ThemedAlert status="danger" title="Save failed" description={submitError} />
+                <ThemedAlert
+                    status="danger"
+                    title="Save failed"
+                    description={submitError}
+                />
             )}
 
             {/* Global validation error */}
             {globalError && (
-                <ThemedAlert status="danger" title="Validation error" description={globalError} />
+                <ThemedAlert
+                    status="danger"
+                    title="Validation error"
+                    description={globalError}
+                />
             )}
 
             {/* JSON Preview pane */}
@@ -535,8 +569,8 @@ export function VersionBuilder({ workflowId }: { workflowId: string }) {
                             placeholder={'{\n  "steps": []\n}'}
                             value={importText}
                             onChange={(e) => {
-                                setImportText(e.target.value);
-                                if (importError) setImportError(null);
+                                setImportText(e.target.value)
+                                if (importError) setImportError(null)
                             }}
                             spellCheck={false}
                         />
@@ -547,8 +581,8 @@ export function VersionBuilder({ workflowId }: { workflowId: string }) {
                             <Button
                                 variant="outline"
                                 onPress={() => {
-                                    setJsonMode('form');
-                                    setImportError(null);
+                                    setJsonMode('form')
+                                    setImportError(null)
                                 }}
                             >
                                 Cancel
@@ -567,7 +601,10 @@ export function VersionBuilder({ workflowId }: { workflowId: string }) {
 
             {/* Step form builder */}
             {jsonMode === 'form' && (
-                <form onSubmit={(e) => void handleSubmit(e)} className="flex flex-col gap-4">
+                <form
+                    onSubmit={(e) => void handleSubmit(e)}
+                    className="flex flex-col gap-4"
+                >
                     {draft.steps.length === 0 ? (
                         <div className="rounded-xl border border-dashed border-border/80 bg-surface/60 p-10 text-center">
                             <p className="text-sm font-medium text-muted">No steps yet.</p>
@@ -633,5 +670,5 @@ export function VersionBuilder({ workflowId }: { workflowId: string }) {
                 </form>
             )}
         </div>
-    );
+    )
 }

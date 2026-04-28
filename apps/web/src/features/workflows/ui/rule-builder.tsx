@@ -1,4 +1,4 @@
-import { Button, Input, Label, TextField } from '@heroui/react';
+import { Button, Input, Label, Tabs, TextField } from '@heroui/react';
 import type { Field, TriggerFilterOperator } from '#/lib/api/types/contracts';
 import {
     FILTER_OPERATORS,
@@ -39,22 +39,25 @@ export function RuleBuilder({
         <div className="flex flex-col gap-3">
             <div className="flex items-center gap-3">
                 <span className="text-sm font-semibold text-foreground">Match</span>
-                <div className="inline-flex rounded-lg border border-border/90 bg-background p-0.5">
-                    {(['all', 'any'] as const).map((option) => (
-                        <button
-                            key={option}
-                            type="button"
-                            disabled={isDisabled}
-                            onClick={() => setMatch(option)}
-                            className={`rounded-md px-3 py-1 text-xs font-semibold uppercase tracking-wide transition ${match === option
-                                    ? 'bg-primary text-primary-foreground shadow-sm'
-                                    : 'text-muted hover:text-foreground'
-                                }`}
-                        >
-                            {option === 'all' ? 'All (AND)' : 'Any (OR)'}
-                        </button>
-                    ))}
-                </div>
+                <Tabs
+                    className="w-auto"
+                    selectedKey={match}
+                    onSelectionChange={(key) => setMatch(key as 'all' | 'any')}
+                    isDisabled={isDisabled}
+                >
+                    <Tabs.ListContainer>
+                        <Tabs.List aria-label="Match mode" className="w-fit">
+                            <Tabs.Tab id="all">
+                                All (AND)
+                                <Tabs.Indicator />
+                            </Tabs.Tab>
+                            <Tabs.Tab id="any">
+                                Any (OR)
+                                <Tabs.Indicator />
+                            </Tabs.Tab>
+                        </Tabs.List>
+                    </Tabs.ListContainer>
+                </Tabs>
                 <span className="text-xs text-muted">
                     {match === 'all'
                         ? 'All rules must match.'

@@ -1,5 +1,5 @@
 /**
- * Client-side draft model for the step-form-based version builder.
+ * Client-side draft model for the versions editor.
  *
  * A `DagDraft` is the mutable editing state; it serialises to the canonical
  * DAG shape expected by `dagSchema` from `@neon-monorepo/workflow-contracts`.

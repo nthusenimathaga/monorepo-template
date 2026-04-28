@@ -22,7 +22,7 @@ export function useSecrets(): UseSecretsResult {
             const result = await apiClient.listSecrets();
             setSecrets(result.secrets);
         } catch {
-            setError('Unable to load secrets right now.');
+            setError('Unable to load integrations right now.');
         } finally {
             setLoading(false);
         }

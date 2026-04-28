@@ -1,124 +1,130 @@
-import { useMemo, useState } from 'react';
-import { Button, Card } from '@heroui/react';
-import { useNavigate } from '@tanstack/react-router';
-import { apiClient } from '#/lib/api/core/client';
-import { ApiError, getApiErrorMessage } from '#/lib/api/core/errors';
-import { env } from '#/config/env';
-import { ThemedAlert } from '#/features/auth/ui/themed-alert';
-import { RequirePermission } from '#/features/auth/ui/require-permission';
-import { usePermissions } from '#/features/auth/model/use-permissions';
-import type { WorkflowTrigger } from '#/lib/api/types/contracts';
-import { buildWebhookUrl, describeTrigger } from '../lib/trigger-form';
-import { useWorkflowTriggers } from '../model/use-workflow-triggers';
+import { useMemo, useState } from 'react'
+import { Button, Card } from '@heroui/react'
+import { useNavigate } from '@tanstack/react-router'
+import { apiClient } from '#/lib/api/core/client'
+import { ApiError, getApiErrorMessage } from '#/lib/api/core/errors'
+import { env } from '#/config/env'
+import { ThemedAlert } from '#/features/auth/ui/themed-alert'
+import { RequirePermission } from '#/features/auth/ui/require-permission'
+import { usePermissions } from '#/features/auth/model/use-permissions'
+import type { WorkflowTrigger } from '#/lib/api/types/contracts'
+import { buildWebhookUrl, describeTrigger } from '../lib/trigger-form'
+import { useWorkflowTriggers } from '../model/use-workflow-triggers'
 
 function kindTone(kind: string) {
     switch (kind) {
         case 'cron':
         case 'scheduled':
-            return 'bg-primary/10 text-primary border-primary/25';
+            return 'bg-primary/10 text-primary border-primary/25'
         case 'webhook':
-            return 'bg-warning/10 text-warning border-warning/25';
+            return 'bg-warning/10 text-warning border-warning/25'
         case 'record_created':
         case 'record_updated':
-            return 'bg-success/10 text-success border-success/25';
+            return 'bg-success/10 text-success border-success/25'
         default:
-            return 'bg-muted/15 text-muted border-border';
+            return 'bg-muted/15 text-muted border-border'
     }
 }
 
 export function TriggersList({ workflowId }: { workflowId: string }) {
-    const navigate = useNavigate();
-    const { triggers, loading, error, refetch } = useWorkflowTriggers(workflowId);
-    const { has } = usePermissions();
-    const canCreate = has('workflow_triggers:create');
-    const canUpdate = has('workflow_triggers:update');
-    const canDelete = has('workflow_triggers:delete');
-    const canTrigger = has('workflows:trigger');
+    const navigate = useNavigate()
+    const { triggers, loading, error, refetch } = useWorkflowTriggers(workflowId)
+    const { has } = usePermissions()
+    const canCreate = has('workflow_triggers:create')
+    const canUpdate = has('workflow_triggers:update')
+    const canDelete = has('workflow_triggers:delete')
+    const canTrigger = has('workflows:trigger')
 
-    const [actionError, setActionError] = useState<string | null>(null);
-    const [pendingId, setPendingId] = useState<string | null>(null);
-    const [testingId, setTestingId] = useState<string | null>(null);
-    const [copiedId, setCopiedId] = useState<string | null>(null);
+    const [actionError, setActionError] = useState<string | null>(null)
+    const [pendingId, setPendingId] = useState<string | null>(null)
+    const [testingId, setTestingId] = useState<string | null>(null)
+    const [copiedId, setCopiedId] = useState<string | null>(null)
 
     const sorted = useMemo(
         () => [...triggers].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)),
         [triggers],
-    );
+    )
 
     const toggleEnabled = async (trigger: WorkflowTrigger) => {
-        setActionError(null);
-        setPendingId(trigger.id);
+        setActionError(null)
+        setPendingId(trigger.id)
         try {
             await apiClient.updateWorkflowTrigger(trigger.id, {
                 isEnabled: !trigger.isEnabled,
-            });
-            await refetch();
+            })
+            await refetch()
         } catch (err) {
             setActionError(
                 getApiErrorMessage(err) ?? 'Unable to update the trigger right now.',
-            );
+            )
         } finally {
-            setPendingId(null);
+            setPendingId(null)
         }
-    };
+    }
 
     const testTrigger = async (trigger: WorkflowTrigger) => {
-        setActionError(null);
-        setTestingId(trigger.id);
+        setActionError(null)
+        setTestingId(trigger.id)
         try {
-            const { runId } = await apiClient.triggerWorkflow(workflowId, {});
+            const { runId } = await apiClient.triggerWorkflow(workflowId, {})
             await navigate({
-                to: '/workflows/$workflowId/runs/$runId',
-                params: { workflowId, runId },
-            });
+                to: '/activity/$runId',
+                params: { runId },
+                search: { automationId: workflowId },
+            })
         } catch (err) {
-            setActionError(getApiErrorMessage(err) ?? 'Unable to start a test run right now.');
+            setActionError(
+                getApiErrorMessage(err) ?? 'Unable to start a test run right now.',
+            )
         } finally {
-            setTestingId(null);
+            setTestingId(null)
         }
-    };
+    }
 
     const copyWebhookUrl = async (trigger: WorkflowTrigger) => {
-        const url = buildWebhookUrl(env.apiBaseUrl, trigger.webhookPath);
-        if (!url) return;
+        const url = buildWebhookUrl(env.apiBaseUrl, trigger.webhookPath)
+        if (!url) return
         try {
-            await navigator.clipboard.writeText(url);
-            setCopiedId(trigger.id);
-            setTimeout(() => setCopiedId(null), 1500);
+            await navigator.clipboard.writeText(url)
+            setCopiedId(trigger.id)
+            setTimeout(() => setCopiedId(null), 1500)
         } catch {
             // clipboard unavailable — fall back silently
         }
-    };
+    }
 
     const deleteTrigger = async (trigger: WorkflowTrigger) => {
-        if (!window.confirm('Delete this trigger? This cannot be undone.')) return;
-        setActionError(null);
-        setPendingId(trigger.id);
+        if (!window.confirm('Delete this trigger? This cannot be undone.')) return
+        setActionError(null)
+        setPendingId(trigger.id)
         try {
-            await apiClient.deleteWorkflowTrigger(trigger.id);
-            await refetch();
+            await apiClient.deleteWorkflowTrigger(trigger.id)
+            await refetch()
         } catch (err) {
             if (err instanceof ApiError && err.code === 'SCHEDULER_FAILED') {
                 setActionError(
                     'The scheduler rejected the delete. The trigger may still exist upstream.',
-                );
+                )
             } else {
                 setActionError(
                     getApiErrorMessage(err) ?? 'Unable to delete the trigger right now.',
-                );
+                )
             }
         } finally {
-            setPendingId(null);
+            setPendingId(null)
         }
-    };
+    }
 
     return (
         <Card className="border border-border/80 bg-surface p-5 sm:p-6">
             <Card.Header className="flex flex-col gap-2 p-0 sm:flex-row sm:items-center sm:justify-between">
                 <div>
-                    <Card.Title className="text-xl font-bold text-foreground">Triggers</Card.Title>
+                    <Card.Title className="text-xl font-bold text-foreground">
+                        Triggers
+                    </Card.Title>
                     <Card.Description className="text-sm text-muted">
-                        Schedules, webhooks, and record-change listeners that start this workflow.
+                        Schedules, webhooks, and record-change listeners that start this
+                        automation.
                     </Card.Description>
                 </div>
                 <RequirePermission perm="workflow_triggers:create">
@@ -126,8 +132,8 @@ export function TriggersList({ workflowId }: { workflowId: string }) {
                         variant="primary"
                         onPress={() =>
                             void navigate({
-                                to: '/workflows/$workflowId/triggers/new',
-                                params: { workflowId },
+                                to: '/automations/$automationId/triggers/new',
+                                params: { automationId: workflowId },
                             })
                         }
                         isDisabled={!canCreate}
@@ -145,7 +151,11 @@ export function TriggersList({ workflowId }: { workflowId: string }) {
                     />
                 ) : null}
                 {error ? (
-                    <ThemedAlert status="danger" title="Load failed" description={error} />
+                    <ThemedAlert
+                        status="danger"
+                        title="Load failed"
+                        description={error}
+                    />
                 ) : null}
 
                 {loading ? (
@@ -154,22 +164,23 @@ export function TriggersList({ workflowId }: { workflowId: string }) {
                     </p>
                 ) : sorted.length === 0 ? (
                     <p className="text-sm text-muted">
-                        No triggers yet. Add one to run this workflow on a schedule, webhook, or
-                        record change.
+                        No triggers yet. Add one to run this automation on a schedule,
+                        webhook, or record change.
                     </p>
                 ) : (
                     <ul className="space-y-3">
                         {sorted.map((trigger) => {
-                            const busy = pendingId === trigger.id;
-                            const testing = testingId === trigger.id;
-                            const webhookUrl = trigger.triggerType === 'webhook'
-                                ? buildWebhookUrl(env.apiBaseUrl, trigger.webhookPath)
-                                : null;
-                            const copied = copiedId === trigger.id;
+                            const busy = pendingId === trigger.id
+                            const testing = testingId === trigger.id
+                            const webhookUrl =
+                                trigger.triggerType === 'webhook'
+                                    ? buildWebhookUrl(env.apiBaseUrl, trigger.webhookPath)
+                                    : null
+                            const copied = copiedId === trigger.id
                             const isTestable =
                                 trigger.triggerType === 'manual' ||
                                 trigger.triggerType === 'cron' ||
-                                trigger.triggerType === 'webhook';
+                                trigger.triggerType === 'webhook'
                             return (
                                 <li
                                     key={trigger.id}
@@ -185,8 +196,8 @@ export function TriggersList({ workflowId }: { workflowId: string }) {
                                                 </span>
                                                 <span
                                                     className={`inline-flex rounded-full border px-2.5 py-1 text-[11px] font-semibold uppercase tracking-[0.12em] ${trigger.isEnabled
-                                                        ? 'bg-success/10 text-success border-success/25'
-                                                        : 'bg-muted/15 text-muted border-border'
+                                                            ? 'bg-success/10 text-success border-success/25'
+                                                            : 'bg-muted/15 text-muted border-border'
                                                         }`}
                                                 >
                                                     {trigger.isEnabled ? 'enabled' : 'paused'}
@@ -215,8 +226,7 @@ export function TriggersList({ workflowId }: { workflowId: string }) {
                                                 </div>
                                             ) : null}
                                             <p className="text-xs text-muted">
-                                                Updated{' '}
-                                                {new Date(trigger.updatedAt).toLocaleString()}
+                                                Updated {new Date(trigger.updatedAt).toLocaleString()}
                                             </p>
                                         </div>
                                         <div className="flex flex-wrap items-center gap-2">
@@ -226,9 +236,9 @@ export function TriggersList({ workflowId }: { workflowId: string }) {
                                                     isDisabled={busy || testing}
                                                     onPress={() =>
                                                         void navigate({
-                                                            to: '/workflows/$workflowId/triggers/$triggerId/edit',
+                                                            to: '/automations/$automationId/triggers/$triggerId/edit',
                                                             params: {
-                                                                workflowId,
+                                                                automationId: workflowId,
                                                                 triggerId: trigger.id,
                                                             },
                                                         })
@@ -271,11 +281,11 @@ export function TriggersList({ workflowId }: { workflowId: string }) {
                                         </div>
                                     </div>
                                 </li>
-                            );
+                            )
                         })}
                     </ul>
                 )}
             </Card.Content>
         </Card>
-    );
+    )
 }

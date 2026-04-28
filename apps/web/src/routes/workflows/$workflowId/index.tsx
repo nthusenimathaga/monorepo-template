@@ -1,18 +1,11 @@
-import { createFileRoute } from '@tanstack/react-router';
-import { DashboardLayout } from '#/components/dashboard/dashboard-layout';
-import { AuthedRoute } from '#/features/auth';
-import { WorkflowDetail } from '#/features/workflows/ui/workflow-detail';
+import { createFileRoute, redirect } from '@tanstack/react-router'
 
-export const Route = createFileRoute('/workflows/$workflowId/')({ component: WorkflowDetailPage });
-
-function WorkflowDetailPage() {
-    const { workflowId } = Route.useParams();
-
-    return (
-        <AuthedRoute perm="workflows:read">
-            <DashboardLayout>
-                <WorkflowDetail workflowId={workflowId} />
-            </DashboardLayout>
-        </AuthedRoute>
-    );
-}
+export const Route = createFileRoute('/workflows/$workflowId/')({
+    beforeLoad: ({ params }) => {
+        throw redirect({
+            to: '/automations/$automationId',
+            params: { automationId: params.workflowId },
+            replace: true,
+        })
+    },
+})

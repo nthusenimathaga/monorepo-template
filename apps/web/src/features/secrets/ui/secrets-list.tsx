@@ -55,7 +55,7 @@ export function SecretsList() {
             setShowForm(false);
             await refetch();
         } catch {
-            setFormError('Unable to save the secret. Please try again.');
+            setFormError('Unable to save the integration. Please try again.');
         } finally {
             setSubmitting(false);
         }
@@ -71,7 +71,7 @@ export function SecretsList() {
             setConfirmUsages(result.usages);
         } catch {
             setConfirmError(
-                'Unable to check where this secret is used. Deleting may break running workflows.',
+                'Unable to check where this integration is used. Deleting may break running workflows.',
             );
             setConfirmUsages([]);
         } finally {
@@ -96,7 +96,7 @@ export function SecretsList() {
             closeDeleteConfirm();
             await refetch();
         } catch {
-            setDeleteError('Unable to delete this secret. Please try again.');
+            setDeleteError('Unable to delete this integration. Please try again.');
         } finally {
             setDeletingId(null);
         }
@@ -105,7 +105,7 @@ export function SecretsList() {
     return (
         <div className="mx-auto flex w-full max-w-5xl flex-col gap-6">
             <div className="flex flex-wrap items-center justify-between gap-3">
-                <h1 className="font-display text-3xl font-extrabold text-black">Secrets</h1>
+                <h1 className="font-display text-3xl font-extrabold text-black">Integrations</h1>
                 {canWrite ? (
                     <Button
                         variant="primary"
@@ -115,7 +115,7 @@ export function SecretsList() {
                             setShowForm((v) => !v);
                         }}
                     >
-                        {showForm ? 'Cancel' : 'Add secret'}
+                        {showForm ? 'Cancel' : 'Add integration'}
                     </Button>
                 ) : null}
             </div>
@@ -128,7 +128,7 @@ export function SecretsList() {
                 <Card className="border border-border/80 bg-surface p-5 sm:p-6">
                     <Card.Header className="p-0 pb-4">
                         <Card.Title className="text-base font-semibold text-black">
-                            {isRotation ? 'Rotate secret' : 'New secret'}
+                            {isRotation ? 'Rotate integration' : 'New integration'}
                         </Card.Title>
                         <Card.Description className="mt-1 text-sm text-muted">
                             {isRotation
@@ -226,7 +226,7 @@ export function SecretsList() {
                                         : 'Saving…'
                                     : isRotation
                                         ? 'Rotate'
-                                        : 'Save secret'}
+                                        : 'Save integration'}
                             </Button>
                         </div>
                     </form>
@@ -234,17 +234,17 @@ export function SecretsList() {
             )}
 
             {loading && (
-                <p className="text-sm uppercase tracking-[0.14em] text-muted">Loading secrets...</p>
+                <p className="text-sm uppercase tracking-[0.14em] text-muted">Loading integrations...</p>
             )}
 
             {!loading && error && (
-                <ThemedAlert status="danger" title="Unable to load secrets" description={error} />
+                <ThemedAlert status="danger" title="Unable to load integrations" description={error} />
             )}
 
             {!loading && !error && secrets.length === 0 && !showForm && (
                 <Card className="border border-border/80 bg-surface p-8 text-center">
                     <p className="text-sm text-muted">
-                        No secrets yet. Click "Add secret" to store your first one.
+                        No integrations yet. Click "Add integration" to store your first one.
                     </p>
                 </Card>
             )}
@@ -316,7 +316,7 @@ export function SecretsList() {
                                 id="delete-secret-title"
                                 className="text-base font-semibold text-black"
                             >
-                                Delete secret{' '}
+                                Delete integration{' '}
                                 <span className="font-mono text-sm">{confirmKey}</span>?
                             </Card.Title>
                             <Card.Description className="mt-1 text-sm text-muted">

@@ -1,49 +1,69 @@
-import { Button, Separator } from '@heroui/react';
-import { Link, useLocation } from '@tanstack/react-router';
+import { Button, Separator } from '@heroui/react'
+import { Link, useLocation } from '@tanstack/react-router'
 import {
     BarChart3,
     CreditCard,
     Database,
-    FileLock2,
     LayoutDashboard,
     LifeBuoy,
+    Plug,
     Settings,
     ShieldCheck,
     Users2,
     Workflow,
-} from 'lucide-react';
-import { env } from '#/config/env';
-import { usePermissions } from '#/features/auth/model/use-permissions';
+} from 'lucide-react'
+import { env } from '#/config/env'
+import { usePermissions } from '#/features/auth/model/use-permissions'
 
 type NavItem = {
-    to: string;
-    label: string;
-    icon: React.ComponentType<{ className?: string; size?: number }>;
-    permission?: string;
-};
+    to: string
+    label: string
+    icon: React.ComponentType<{ className?: string; size?: number }>
+    permission?: string
+}
 
 const primaryNav: Array<NavItem> = [
     { to: '/dashboard', label: 'Overview', icon: LayoutDashboard },
-    { to: '/workflows', label: 'Workflows', icon: Workflow, permission: 'workflows:read' },
-    { to: '/collections', label: 'Collections', icon: Database, permission: 'collections:read' },
-    { to: '/secrets', label: 'Secrets Vault', icon: FileLock2, permission: 'secrets:read' },
-    { to: '/settings', label: 'Settings', icon: Settings, permission: 'tenant:settings:read' },
-];
+    {
+        to: '/automations',
+        label: 'Automations',
+        icon: Workflow,
+        permission: 'workflows:read',
+    },
+    {
+        to: '/tables',
+        label: 'Tables',
+        icon: Database,
+        permission: 'collections:read',
+    },
+    {
+        to: '/integrations',
+        label: 'Integrations',
+        icon: Plug,
+        permission: 'secrets:read',
+    },
+    {
+        to: '/settings',
+        label: 'Settings',
+        icon: Settings,
+        permission: 'tenant:settings:read',
+    },
+]
 
 const workspaceNav: Array<NavItem> = [
     { to: '/dashboard', label: 'Analytics', icon: BarChart3 },
     { to: '/dashboard', label: 'Team', icon: Users2 },
     { to: '/dashboard', label: 'Billing', icon: CreditCard },
     { to: '/dashboard', label: 'Compliance', icon: ShieldCheck },
-];
+]
 
 const bottomNav: Array<NavItem> = [
     { to: '/dashboard', label: 'Settings', icon: Settings },
     { to: '/dashboard', label: 'Support', icon: LifeBuoy },
-];
+]
 
 function SidebarLink({ item, active }: { item: NavItem; active: boolean }) {
-    const Icon = item.icon;
+    const Icon = item.icon
 
     return (
         <Link
@@ -55,10 +75,15 @@ function SidebarLink({ item, active }: { item: NavItem; active: boolean }) {
                     : 'text-foreground hover:bg-surface-secondary',
             ].join(' ')}
         >
-            <Icon className={active ? 'text-white' : 'text-muted group-hover:text-foreground'} size={18} />
+            <Icon
+                className={
+                    active ? 'text-white' : 'text-muted group-hover:text-foreground'
+                }
+                size={18}
+            />
             <span className="truncate">{item.label}</span>
         </Link>
-    );
+    )
 }
 
 function SidebarSectionLabel({ children }: { children: React.ReactNode }) {
@@ -66,22 +91,22 @@ function SidebarSectionLabel({ children }: { children: React.ReactNode }) {
         <p className="px-3 pb-2 text-[10px] font-semibold uppercase tracking-[0.18em] text-muted">
             {children}
         </p>
-    );
+    )
 }
 
 export function DashboardSidebar() {
-    const location = useLocation();
-    const pathname = location.pathname;
-    const { has } = usePermissions();
+    const location = useLocation()
+    const pathname = location.pathname
+    const { has } = usePermissions()
 
     const visiblePrimaryNav = primaryNav.filter(
         (item) => !item.permission || has(item.permission),
-    );
+    )
 
     const isActive = (to: string) => {
-        if (to === '/dashboard') return pathname === '/dashboard';
-        return pathname === to || pathname.startsWith(`${to}/`);
-    };
+        if (to === '/dashboard') return pathname === '/dashboard'
+        return pathname === to || pathname.startsWith(`${to}/`)
+    }
 
     return (
         <aside
@@ -107,7 +132,11 @@ export function DashboardSidebar() {
                 <div className="flex flex-col gap-1">
                     <SidebarSectionLabel>Platform</SidebarSectionLabel>
                     {visiblePrimaryNav.map((item) => (
-                        <SidebarLink key={item.label} item={item} active={isActive(item.to)} />
+                        <SidebarLink
+                            key={item.label}
+                            item={item}
+                            active={isActive(item.to)}
+                        />
                     ))}
                 </div>
 
@@ -115,11 +144,7 @@ export function DashboardSidebar() {
                     <div className="flex flex-col gap-1">
                         <SidebarSectionLabel>Workspace</SidebarSectionLabel>
                         {workspaceNav.map((item) => (
-                            <SidebarLink
-                                key={item.label}
-                                item={item}
-                                active={false}
-                            />
+                            <SidebarLink key={item.label} item={item} active={false} />
                         ))}
                     </div>
                 ) : null}
@@ -149,5 +174,5 @@ export function DashboardSidebar() {
                 </div>
             </div>
         </aside>
-    );
+    )
 }

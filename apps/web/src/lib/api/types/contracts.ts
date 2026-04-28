@@ -227,6 +227,14 @@ export interface UpdateFieldInput {
     required?: boolean;
 }
 
+export interface CreateRecordInput {
+    values?: Record<string, unknown>;
+}
+
+export interface UpdateRecordInput {
+    values: Record<string, unknown>;
+}
+
 // --- Workflow Triggers (Phase 5 / UI Phase 3) ---
 
 /**
