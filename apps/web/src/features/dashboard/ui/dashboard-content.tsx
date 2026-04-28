@@ -109,9 +109,9 @@ export function DashboardContent() {
                 onSelectionChange={(key) => setWindow(key as RunStatsWindow)}
             >
                 <Tabs.ListContainer>
-                    <Tabs.List aria-label="Run stats window" className="w-fit">
+                    <Tabs.List aria-label="Run stats window" className="w-fit flex-nowrap">
                         {WINDOW_OPTIONS.map((option) => (
-                            <Tabs.Tab id={option.value} key={option.value}>
+                            <Tabs.Tab id={option.value} key={option.value} className="whitespace-nowrap">
                                 {option.label}
                                 <Tabs.Indicator />
                             </Tabs.Tab>

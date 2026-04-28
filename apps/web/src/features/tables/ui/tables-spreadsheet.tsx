@@ -25,10 +25,8 @@ interface TablesSpreadsheetProps {
     error?: string | null
     canUpdateColumns: boolean
     canUpdateRecords: boolean
-    canCreateRecords: boolean
     canDeleteRecords: boolean
     onAddField: (payload: { name: string; type: FieldType }) => Promise<void>
-    onAddRecord: () => Promise<void>
     onCopyRecord: (record: CollectionRecord) => Promise<void>
     onDeleteRecord: (recordId: string) => Promise<void>
     onUpdateCell: (
@@ -46,10 +44,8 @@ export function TablesSpreadsheet({
     error = null,
     canUpdateColumns,
     canUpdateRecords,
-    canCreateRecords,
     canDeleteRecords,
     onAddField,
-    onAddRecord,
     onCopyRecord,
     onDeleteRecord,
     onUpdateCell,
@@ -58,7 +54,6 @@ export function TablesSpreadsheet({
     const [fieldType, setFieldType] = useState<FieldType>('text')
     const [fieldModalOpen, setFieldModalOpen] = useState(false)
     const [addingField, setAddingField] = useState(false)
-    const [addingRecord, setAddingRecord] = useState(false)
 
     const columns = useMemo<ColumnDef<CollectionRecord>[]>(() => {
         const recordColumns: ColumnDef<CollectionRecord>[] = fields.map((field) => ({
@@ -156,15 +151,6 @@ export function TablesSpreadsheet({
         }
     }
 
-    const addRecord = async () => {
-        setAddingRecord(true)
-        try {
-            await onAddRecord()
-        } finally {
-            setAddingRecord(false)
-        }
-    }
-
     if (!table) {
         return (
             <section className="grid min-h-[620px] place-items-center bg-background p-8 text-center">
@@ -180,7 +166,7 @@ export function TablesSpreadsheet({
 
     return (
         <section className="flex min-h-[620px] min-w-0 flex-col bg-background">
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border bg-surface px-5 py-4">
+            <div className="flex min-h-[72px] flex-wrap items-center justify-between gap-3 border-b border-border bg-surface px-5 py-4">
                 <div className="min-w-0">
                     <h1 className="truncate font-display text-2xl font-extrabold text-foreground">
                         {table.name}
@@ -235,22 +221,6 @@ export function TablesSpreadsheet({
                             {reactTable.getRowModel().rows.map((row) => (
                                 <TableRow key={row.id} row={row} />
                             ))}
-                            <tr>
-                                <td
-                                    className="h-11 border-r border-border/50 px-3"
-                                    colSpan={Math.max(fields.length + 2, 1)}
-                                >
-                                    <Button
-                                        size="sm"
-                                        variant="ghost"
-                                        isDisabled={!canCreateRecords || addingRecord}
-                                        onPress={() => void addRecord()}
-                                    >
-                                        <Plus className="size-4" />
-                                        Add row
-                                    </Button>
-                                </td>
-                            </tr>
                         </tbody>
                     </table>
                 </div>

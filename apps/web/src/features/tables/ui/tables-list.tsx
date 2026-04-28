@@ -56,29 +56,31 @@ export function TablesList({
 
     return (
         <aside className="flex min-h-[620px] flex-col border-r border-border bg-surface">
-            <div className="space-y-3 border-b border-border p-4">
-                <TextField variant="secondary">
-                    <Label className="sr-only">Search tables</Label>
-                    <div className="relative">
-                        <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted" />
-                        <Input
-                            className="h-10 border-border/90 bg-background pl-9"
-                            placeholder="Search tables"
-                            value={search}
-                            onChange={(event) => setSearch(event.target.value)}
-                        />
-                    </div>
-                </TextField>
+            <div className="flex min-h-[72px] items-center border-b border-border p-4">
+                <div className="flex w-full items-center gap-2">
+                    <TextField variant="secondary" className="flex-1">
+                        <Label className="sr-only">Search tables</Label>
+                        <div className="relative">
+                            <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted" />
+                            <Input
+                                className="h-10 border-border/90 bg-background pl-9"
+                                placeholder="Search tables"
+                                value={search}
+                                onChange={(event) => setSearch(event.target.value)}
+                            />
+                        </div>
+                    </TextField>
 
-                <Button
-                    className="w-full"
-                    isDisabled={!canCreate || creating}
-                    variant="primary"
-                    onPress={() => setCreateModalOpen(true)}
-                >
-                    <Plus className="size-4" />
-                    New table
-                </Button>
+                    <Button
+                        isIconOnly
+                        aria-label="Create table"
+                        isDisabled={!canCreate || creating}
+                        variant="primary"
+                        onPress={() => setCreateModalOpen(true)}
+                    >
+                        <Plus className="size-4" />
+                    </Button>
+                </div>
             </div>
 
             <div className="flex-1 overflow-y-auto p-2">

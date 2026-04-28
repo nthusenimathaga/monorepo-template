@@ -7,7 +7,6 @@ import { apiClient } from '#/lib/api/core/client'
 import { getApiErrorMessage } from '#/lib/api/core/errors'
 import type { CollectionRecord, Field, FieldType } from '#/lib/api/types/contracts'
 import { serializeCollectionForm } from '#/features/collections/lib/field-form'
-import { buildEmptyRecordValues } from '../lib/table-utils'
 import { useTableData } from '../model/use-table-data'
 import { useTables } from '../model/use-tables'
 import { TablesList } from './tables-list'
@@ -23,7 +22,6 @@ export function TablesPage({ selectedTableId }: TablesPageProps) {
     const canCreateTables = has('collections:create')
     const canUpdateTables = has('collections:update')
     const canDeleteTables = has('collections:delete')
-    const canCreateRecords = has('records:create')
     const canUpdateRecords = has('records:update')
     const canDeleteRecords = has('records:delete')
 
@@ -158,19 +156,6 @@ export function TablesPage({ selectedTableId }: TablesPageProps) {
         }
     }
 
-    const addRecord = async () => {
-        if (!activeTableId) return
-        setActionError(null)
-        try {
-            await apiClient.createCollectionRecord(activeTableId, {
-                values: buildEmptyRecordValues(fields),
-            })
-            await Promise.all([refetchTable(), refetch()])
-        } catch (err) {
-            setActionError(getApiErrorMessage(err, 'Unable to add row.'))
-        }
-    }
-
     const copyRecord = async (record: CollectionRecord) => {
         if (!activeTableId) return
         setActionError(null)
@@ -258,7 +243,6 @@ export function TablesPage({ selectedTableId }: TablesPageProps) {
                         onSelect={selectTable}
                     />
                     <TablesSpreadsheet
-                        canCreateRecords={canCreateRecords}
                         canDeleteRecords={canDeleteRecords}
                         canUpdateColumns={canUpdateTables}
                         canUpdateRecords={canUpdateRecords}
@@ -268,7 +252,6 @@ export function TablesPage({ selectedTableId }: TablesPageProps) {
                         records={records}
                         table={table}
                         onAddField={addField}
-                        onAddRecord={addRecord}
                         onCopyRecord={copyRecord}
                         onDeleteRecord={deleteRecord}
                         onUpdateCell={updateCell}
