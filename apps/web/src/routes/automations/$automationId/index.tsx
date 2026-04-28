@@ -12,7 +12,7 @@ function AutomationDetailPage() {
 
     return (
         <AuthedRoute perm="workflows:read">
-            <DashboardLayout>
+            <DashboardLayout noPadding>
                 <BuilderPage automationId={automationId} />
             </DashboardLayout>
         </AuthedRoute>

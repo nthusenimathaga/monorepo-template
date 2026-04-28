@@ -1,5 +1,5 @@
 import { useMemo } from 'react'
-import { Button, Card } from '@heroui/react'
+import { Button, Card, ListBox, Select } from '@heroui/react'
 import { Skeleton } from '#/components/skeleton'
 import type { ActivityFilters } from '../lib/activity-filters'
 import type { ActivityItem } from '../model/use-activity'
@@ -89,50 +89,85 @@ export function ActivityTimeline({
                         <span className="text-xs font-semibold uppercase tracking-[0.12em] text-muted">
                             Automation
                         </span>
-                        <select
+                        <Select
+                            aria-label="Filter activity by automation"
+                            variant="secondary"
                             value={filters.automationId ?? ''}
-                            onChange={(event) =>
+                            onChange={(value) =>
                                 onChangeFilters({
                                     ...filters,
-                                    automationId: event.target.value || undefined,
+                                    automationId: value ? String(value) : undefined,
                                 })
                             }
-                            className="rounded-xl border border-border/80 bg-background px-3 py-2 text-sm text-foreground outline-none"
-                            disabled={compact || workflowOptions.length <= 1}
+                            isDisabled={compact || workflowOptions.length <= 1}
                         >
-                            <option value="">All automations</option>
-                            {workflowOptions.map((workflow) => (
-                                <option key={workflow.value} value={workflow.value}>
-                                    {workflow.label}
-                                </option>
-                            ))}
-                        </select>
+                            <Select.Trigger className="rounded-xl border border-border/80 bg-background px-3 py-2 text-sm text-foreground">
+                                <Select.Value />
+                                <Select.Indicator />
+                            </Select.Trigger>
+                            <Select.Popover>
+                                <ListBox>
+                                    <ListBox.Item id="" textValue="All automations">
+                                        All automations
+                                    </ListBox.Item>
+                                    {workflowOptions.map((workflow) => (
+                                        <ListBox.Item
+                                            key={workflow.value}
+                                            id={workflow.value}
+                                            textValue={workflow.label}
+                                        >
+                                            {workflow.label}
+                                        </ListBox.Item>
+                                    ))}
+                                </ListBox>
+                            </Select.Popover>
+                        </Select>
                     </label>
 
                     <label className="flex flex-col gap-1.5 text-sm text-foreground">
                         <span className="text-xs font-semibold uppercase tracking-[0.12em] text-muted">
                             Status
                         </span>
-                        <select
+                        <Select
+                            aria-label="Filter activity by status"
+                            variant="secondary"
                             value={filters.status ?? ''}
-                            onChange={(event) =>
+                            onChange={(value) =>
                                 onChangeFilters({
                                     ...filters,
-                                    status:
-                                        event.target.value === ''
-                                            ? undefined
-                                            : (event.target.value as ActivityFilters['status']),
+                                    status: value
+                                        ? (String(value) as ActivityFilters['status'])
+                                        : undefined,
                                 })
                             }
-                            className="rounded-xl border border-border/80 bg-background px-3 py-2 text-sm text-foreground outline-none"
                         >
-                            <option value="">All statuses</option>
-                            <option value="completed">Completed</option>
-                            <option value="failed">Failed</option>
-                            <option value="running">Running</option>
-                            <option value="pending">Pending</option>
-                            <option value="cancelled">Cancelled</option>
-                        </select>
+                            <Select.Trigger className="rounded-xl border border-border/80 bg-background px-3 py-2 text-sm text-foreground">
+                                <Select.Value />
+                                <Select.Indicator />
+                            </Select.Trigger>
+                            <Select.Popover>
+                                <ListBox>
+                                    <ListBox.Item id="" textValue="All statuses">
+                                        All statuses
+                                    </ListBox.Item>
+                                    <ListBox.Item id="completed" textValue="Completed">
+                                        Completed
+                                    </ListBox.Item>
+                                    <ListBox.Item id="failed" textValue="Failed">
+                                        Failed
+                                    </ListBox.Item>
+                                    <ListBox.Item id="running" textValue="Running">
+                                        Running
+                                    </ListBox.Item>
+                                    <ListBox.Item id="pending" textValue="Pending">
+                                        Pending
+                                    </ListBox.Item>
+                                    <ListBox.Item id="cancelled" textValue="Cancelled">
+                                        Cancelled
+                                    </ListBox.Item>
+                                </ListBox>
+                            </Select.Popover>
+                        </Select>
                     </label>
 
                     <div className="grid gap-3 sm:grid-cols-2 md:grid-cols-2">

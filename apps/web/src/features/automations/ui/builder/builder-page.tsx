@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Button, Card } from '@heroui/react'
+import { Button, Modal } from '@heroui/react'
 import { useNavigate } from '@tanstack/react-router'
+import { ArrowLeft } from 'lucide-react'
 import type { Collection, TenantSecret, WorkflowVersion } from '#/lib/api/types/contracts'
-import { Breadcrumbs } from '#/components/breadcrumbs'
 import { ThemedAlert } from '#/features/auth/ui/themed-alert'
 import { usePermissions } from '#/features/auth/model/use-permissions'
 import { apiClient } from '#/lib/api/core/client'
@@ -27,6 +27,10 @@ function latestVersion(versions: WorkflowVersion[]): WorkflowVersion | null {
     return [...versions].sort((left, right) => right.version - left.version)[0] ?? null
 }
 
+function stepsSignature(steps: StepDraft[]): string {
+    return JSON.stringify(steps)
+}
+
 export function BuilderPage({ automationId }: { automationId: string }) {
     const navigate = useNavigate()
     const { has } = usePermissions()
@@ -39,6 +43,7 @@ export function BuilderPage({ automationId }: { automationId: string }) {
     const [successNotice, setSuccessNotice] = useState<string | null>(null)
     const [savingDraft, setSavingDraft] = useState(false)
     const [runningNow, setRunningNow] = useState(false)
+    const [unsavedWarningOpen, setUnsavedWarningOpen] = useState(false)
 
     const [collections, setCollections] = useState<Collection[]>([])
     const [secrets, setSecrets] = useState<TenantSecret[]>([])
@@ -47,6 +52,7 @@ export function BuilderPage({ automationId }: { automationId: string }) {
     const [insertAfterStepId, setInsertAfterStepId] = useState<string | null>(null)
 
     const initializedFromWorkflow = useRef(false)
+    const savedStepsSignature = useRef(stepsSignature([]))
 
     const canSave = has('workflows:create')
     const canRun = has('workflows:trigger')
@@ -83,10 +89,14 @@ export function BuilderPage({ automationId }: { automationId: string }) {
         const latest = latestVersion(versions)
         const fromDag = latest ? dagToStepDrafts(latest.dag) : null
         const nextSteps = fromDag ?? []
+        savedStepsSignature.current = stepsSignature(nextSteps)
         setSteps(nextSteps)
         setSelectedStepId(nextSteps[0]?.id ?? null)
         initializedFromWorkflow.current = true
     }, [loading, versions])
+
+    const currentStepsSignature = useMemo(() => stepsSignature(steps), [steps])
+    const hasUnsavedChanges = currentStepsSignature !== savedStepsSignature.current
 
     const selectedStep = useMemo(
         () => steps.find((step) => step.id === selectedStepId) ?? null,
@@ -158,19 +168,42 @@ export function BuilderPage({ automationId }: { automationId: string }) {
             setActionError(validation.globalError ?? 'Fix step validation errors before saving.')
             const firstIssue = validation.stepIssues[0]
             if (firstIssue?.stepId) setSelectedStepId(firstIssue.stepId)
-            return
+            return false
         }
 
         setSavingDraft(true)
         try {
             await apiClient.createVersion(automationId, validation.dag)
+            savedStepsSignature.current = stepsSignature(steps)
             setSuccessNotice('Draft version saved successfully.')
             await refetch()
+            return true
         } catch (err) {
             setActionError(getApiErrorMessage(err, 'Unable to save draft right now.'))
+            return false
         } finally {
             setSavingDraft(false)
         }
+    }
+
+    const goBackToAutomations = () => {
+        void navigate({ to: '/automations' })
+    }
+
+    const requestBackToAutomations = () => {
+        if (hasUnsavedChanges) {
+            setUnsavedWarningOpen(true)
+            return
+        }
+
+        goBackToAutomations()
+    }
+
+    const saveThenGoBack = async () => {
+        const saved = await saveDraft()
+        if (!saved) return
+        setUnsavedWarningOpen(false)
+        goBackToAutomations()
     }
 
     const runNow = async () => {
@@ -193,7 +226,11 @@ export function BuilderPage({ automationId }: { automationId: string }) {
     }
 
     if (loading) {
-        return <p className="text-sm uppercase tracking-[0.12em] text-muted">Loading automation…</p>
+        return (
+            <div className="flex h-full items-center justify-center text-sm uppercase tracking-[0.12em] text-muted">
+                Loading automation…
+            </div>
+        )
     }
 
     if (error || !workflow) {
@@ -212,49 +249,52 @@ export function BuilderPage({ automationId }: { automationId: string }) {
     }
 
     return (
-        <div className="mx-auto flex w-full max-w-[1400px] flex-col gap-5">
-            <Breadcrumbs
-                items={[
-                    { label: 'Automations', to: '/automations' },
-                    { label: workflow.name },
-                ]}
-            />
-
-            <Card className="border border-border/80 bg-surface p-4 sm:p-5">
-                <Card.Content className="flex flex-wrap items-center justify-between gap-3 p-0">
-                    <div>
-                        <h1 className="font-display text-2xl font-extrabold text-black sm:text-3xl">
-                            {workflow.name}
-                        </h1>
-                        <p className="text-sm text-muted">Builder canvas</p>
-                    </div>
-                    <div className="flex flex-wrap gap-2">
-                        <Button
-                            variant="outline"
-                            onPress={() => void runNow()}
-                            isDisabled={!canRun || runningNow}
-                        >
-                            {runningNow ? 'Running…' : 'Run now'}
-                        </Button>
-                        <Button
-                            variant="primary"
-                            onPress={() => void saveDraft()}
-                            isDisabled={!canSave || savingDraft || steps.length === 0}
-                        >
-                            {savingDraft ? 'Saving…' : 'Save draft'}
-                        </Button>
-                    </div>
-                </Card.Content>
-            </Card>
+        <div className="relative flex h-full min-h-0 w-full flex-col overflow-hidden bg-background">
+            <div className="pointer-events-none absolute left-4 top-4 z-20 flex flex-wrap gap-2">
+                <div className="pointer-events-auto flex flex-wrap items-center gap-2 bg-background/95 p-1 backdrop-blur">
+                    <Button
+                        variant="outline"
+                        className="h-10"
+                        onPress={requestBackToAutomations}
+                    >
+                        <ArrowLeft className="size-4" />
+                        Back
+                    </Button>
+                    <WorkflowActivityPreview
+                        automationId={automationId}
+                        automationName={workflow.name}
+                    />
+                    <Button
+                        variant="outline"
+                        className="h-10"
+                        onPress={() => void runNow()}
+                        isDisabled={!canRun || runningNow}
+                    >
+                        {runningNow ? 'Running…' : 'Run'}
+                    </Button>
+                    <Button
+                        variant="primary"
+                        className="h-10"
+                        onPress={() => void saveDraft()}
+                        isDisabled={!canSave || savingDraft || steps.length === 0}
+                    >
+                        {savingDraft ? 'Saving…' : 'Save'}
+                    </Button>
+                </div>
+            </div>
 
             {actionError ? (
-                <ThemedAlert status="danger" title="Action failed" description={actionError} />
+                <div className="absolute left-4 top-20 z-20 max-w-xl">
+                    <ThemedAlert status="danger" title="Action failed" description={actionError} />
+                </div>
             ) : null}
             {successNotice ? (
-                <ThemedAlert status="success" title="Saved" description={successNotice} />
+                <div className="absolute left-4 top-20 z-20 max-w-xl">
+                    <ThemedAlert status="success" title="Saved" description={successNotice} />
+                </div>
             ) : null}
 
-            <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_380px]">
+            <div className="grid h-full min-h-0 flex-1 lg:grid-cols-[minmax(0,1fr)_380px]">
                 <BuilderCanvas
                     steps={steps}
                     selectedStepId={selectedStepId}
@@ -274,11 +314,6 @@ export function BuilderPage({ automationId }: { automationId: string }) {
                 />
             </div>
 
-            <WorkflowActivityPreview
-                automationId={automationId}
-                automationName={workflow.name}
-            />
-
             <NodeTypePicker
                 open={nodePickerOpen}
                 onClose={() => {
@@ -287,6 +322,47 @@ export function BuilderPage({ automationId }: { automationId: string }) {
                 }}
                 onSelect={addStepFromPicker}
             />
+
+            <Modal>
+                <Modal.Backdrop
+                    isOpen={unsavedWarningOpen}
+                    onOpenChange={setUnsavedWarningOpen}
+                    variant="blur"
+                    isDismissable={false}
+                >
+                    <Modal.Container size="sm">
+                        <Modal.Dialog aria-label="Unsaved automation changes">
+                            <Modal.Header>
+                                <div>
+                                    <Modal.Heading>Unsaved changes</Modal.Heading>
+                                    <p className="mt-1 text-sm text-muted">
+                                        You have changes that have not been saved. Save them before going back, or discard them and return to Automations.
+                                    </p>
+                                </div>
+                            </Modal.Header>
+                            <Modal.Footer>
+                                <Button
+                                    variant="secondary"
+                                    onPress={() => setUnsavedWarningOpen(false)}
+                                >
+                                    Cancel
+                                </Button>
+                                <Button variant="danger" onPress={goBackToAutomations}>
+                                    Discard
+                                </Button>
+                                <Button
+                                    variant="primary"
+                                    isDisabled={!canSave || savingDraft || steps.length === 0}
+                                    isPending={savingDraft}
+                                    onPress={() => void saveThenGoBack()}
+                                >
+                                    Save
+                                </Button>
+                            </Modal.Footer>
+                        </Modal.Dialog>
+                    </Modal.Container>
+                </Modal.Backdrop>
+            </Modal>
         </div>
     )
 }

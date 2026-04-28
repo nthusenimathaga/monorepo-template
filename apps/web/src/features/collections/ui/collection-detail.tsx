@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
 import { Button, Card, Input, Label, Modal, TextField } from '@heroui/react'
+import type { ColumnDef } from '@tanstack/react-table'
 import { useNavigate } from '@tanstack/react-router'
+import { TanstackTable } from '#/components/ui/tanstack-table'
 import { apiClient } from '#/lib/api/core/client'
 import { getApiErrorMessage } from '#/lib/api/core/errors'
 import { ThemedAlert } from '#/features/auth/ui/themed-alert'
@@ -249,9 +251,68 @@ function FieldsCard({
         setDeleteField(field)
     }
 
+    const fieldColumns: Array<ColumnDef<Field>> = [
+        {
+            id: 'name',
+            header: 'Name',
+            accessorFn: (row) => row.name,
+            cell: ({ row }) => (
+                <span className="font-mono text-xs font-semibold text-black">{row.original.name}</span>
+            ),
+        },
+        {
+            id: 'type',
+            header: 'Type',
+            accessorFn: (row) => row.type,
+            cell: ({ row }) => (
+                <span className="inline-flex rounded-full border border-border bg-muted/10 px-2.5 py-1 text-[11px] font-semibold uppercase tracking-[0.12em] text-muted">
+                    {row.original.type}
+                </span>
+            ),
+        },
+        {
+            id: 'required',
+            header: 'Required',
+            accessorFn: (row) => row.required,
+            cell: ({ row }) => (row.original.required ? 'Yes' : 'No'),
+        },
+        {
+            id: 'createdAt',
+            header: 'Created',
+            accessorFn: (row) => row.createdAt,
+            cell: ({ row }) => new Date(row.original.createdAt).toLocaleDateString(),
+        },
+        {
+            id: 'actions',
+            header: '',
+            enableSorting: false,
+            cell: ({ row }) =>
+                canUpdate ? (
+                    <div className="flex items-center justify-end gap-2">
+                        <Button
+                            variant="outline"
+                            size="sm"
+                            onPress={() => void toggleRequired(row.original)}
+                            isDisabled={pendingId !== null}
+                        >
+                            {row.original.required ? 'Mark optional' : 'Mark required'}
+                        </Button>
+                        <Button
+                            variant="danger"
+                            size="sm"
+                            onPress={() => void removeField(row.original)}
+                            isDisabled={pendingId !== null}
+                        >
+                            Delete
+                        </Button>
+                    </div>
+                ) : null,
+        },
+    ]
+
     const confirmRemoveField = async () => {
         if (!deleteField) return
-        setPendingId(field.id)
+        setPendingId(deleteField.id)
         setActionError(null)
         try {
             await apiClient.deleteField(collectionId, deleteField.id)
@@ -304,64 +365,13 @@ function FieldsCard({
                         No fields yet. Add one to start storing data.
                     </p>
                 ) : (
-                    <div className="overflow-x-auto">
-                        <table className="w-full text-sm">
-                            <thead>
-                                <tr className="border-b border-border/60 text-left text-xs uppercase tracking-[0.12em] text-muted">
-                                    <th className="px-4 py-3 font-semibold">Name</th>
-                                    <th className="px-4 py-3 font-semibold">Type</th>
-                                    <th className="px-4 py-3 font-semibold">Required</th>
-                                    <th className="px-4 py-3 font-semibold">Created</th>
-                                    <th className="px-4 py-3 font-semibold text-right"></th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                {fields.map((field) => (
-                                    <tr
-                                        key={field.id}
-                                        className="border-b border-border/40 last:border-0"
-                                    >
-                                        <td className="px-4 py-3 font-mono text-xs font-semibold text-black">
-                                            {field.name}
-                                        </td>
-                                        <td className="px-4 py-3 text-muted">
-                                            <span className="inline-flex rounded-full border border-border bg-muted/10 px-2.5 py-1 text-[11px] font-semibold uppercase tracking-[0.12em] text-muted">
-                                                {field.type}
-                                            </span>
-                                        </td>
-                                        <td className="px-4 py-3 text-muted">
-                                            {field.required ? 'Yes' : 'No'}
-                                        </td>
-                                        <td className="px-4 py-3 text-muted">
-                                            {new Date(field.createdAt).toLocaleDateString()}
-                                        </td>
-                                        <td className="px-4 py-3 text-right">
-                                            {canUpdate ? (
-                                                <div className="flex items-center justify-end gap-2">
-                                                    <Button
-                                                        variant="outline"
-                                                        size="sm"
-                                                        onPress={() => void toggleRequired(field)}
-                                                        isDisabled={pendingId !== null}
-                                                    >
-                                                        {field.required ? 'Mark optional' : 'Mark required'}
-                                                    </Button>
-                                                    <Button
-                                                        variant="danger"
-                                                        size="sm"
-                                                        onPress={() => void removeField(field)}
-                                                        isDisabled={pendingId !== null}
-                                                    >
-                                                        Delete
-                                                    </Button>
-                                                </div>
-                                            ) : null}
-                                        </td>
-                                    </tr>
-                                ))}
-                            </tbody>
-                        </table>
-                    </div>
+                    <TanstackTable
+                        ariaLabel="Collection fields"
+                        columns={fieldColumns}
+                        data={fields}
+                        minWidthClassName="min-w-[920px]"
+                        pageSize={8}
+                    />
                 )}
             </Card.Content>
 
@@ -410,6 +420,24 @@ function RecordsPreview({
     const [records, setRecords] = useState<CollectionRecord[]>([])
     const [loading, setLoading] = useState(true)
     const [error, setError] = useState<string | null>(null)
+    const recordColumns: Array<ColumnDef<CollectionRecord>> = [
+        {
+            id: 'id',
+            header: 'ID',
+            accessorFn: (row) => row.id,
+            cell: ({ row }) => (
+                <span className="font-mono text-[11px] text-muted">{row.original.id.slice(0, 8)}</span>
+            ),
+        },
+        ...fields.map((field) => ({
+            id: field.id,
+            header: field.name,
+            accessorFn: (row: CollectionRecord) =>
+                formatRecordValue(row.values[field.name], field.type),
+            cell: ({ row }: { row: { original: CollectionRecord } }) =>
+                formatRecordValue(row.original.values[field.name], field.type),
+        })),
+    ]
 
     useEffect(() => {
         let cancelled = false
@@ -459,37 +487,13 @@ function RecordsPreview({
                 ) : records.length === 0 ? (
                     <p className="text-sm text-muted">No records yet.</p>
                 ) : (
-                    <div className="overflow-x-auto">
-                        <table className="w-full text-sm">
-                            <thead>
-                                <tr className="border-b border-border/60 text-left text-xs uppercase tracking-[0.12em] text-muted">
-                                    <th className="px-4 py-3 font-semibold">ID</th>
-                                    {fields.map((f) => (
-                                        <th key={f.id} className="px-4 py-3 font-semibold">
-                                            {f.name}
-                                        </th>
-                                    ))}
-                                </tr>
-                            </thead>
-                            <tbody>
-                                {records.map((record) => (
-                                    <tr
-                                        key={record.id}
-                                        className="border-b border-border/40 last:border-0"
-                                    >
-                                        <td className="px-4 py-3 font-mono text-[11px] text-muted">
-                                            {record.id.slice(0, 8)}
-                                        </td>
-                                        {fields.map((f) => (
-                                            <td key={f.id} className="px-4 py-3 text-muted">
-                                                {formatRecordValue(record.values[f.name], f.type)}
-                                            </td>
-                                        ))}
-                                    </tr>
-                                ))}
-                            </tbody>
-                        </table>
-                    </div>
+                    <TanstackTable
+                        ariaLabel="Collection records preview"
+                        columns={recordColumns}
+                        data={records}
+                        minWidthClassName="min-w-[980px]"
+                        pageSize={10}
+                    />
                 )}
             </Card.Content>
         </Card>

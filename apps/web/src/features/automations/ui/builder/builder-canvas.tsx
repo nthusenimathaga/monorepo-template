@@ -66,7 +66,7 @@ export function BuilderCanvas({
     })
 
     return (
-        <div className="h-[620px] w-full rounded-2xl border border-border/80 bg-background">
+        <div className="h-full min-h-0 w-full bg-background">
             <ReactFlow
                 nodes={nodes.map((node) => ({ ...node, selected: node.id === selectedStepId }))}
                 edges={edges}
@@ -75,7 +75,7 @@ export function BuilderCanvas({
                 fitView
                 fitViewOptions={{ maxZoom: 1.15, padding: 0.2 }}
                 onNodeClick={(_event, node) => onSelectStep(node.id)}
-                className="rounded-2xl"
+                className="h-full"
             >
                 <Background gap={18} size={1} />
                 <MiniMap pannable zoomable nodeStrokeWidth={3} />

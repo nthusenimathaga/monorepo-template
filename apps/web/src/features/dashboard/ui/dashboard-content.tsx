@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Button, Card, Tabs } from '@heroui/react'
+import { Button, Card, Table, Tabs } from '@heroui/react'
 import { Link, useNavigate } from '@tanstack/react-router'
 import { Plus, RefreshCw, TrendingUp, AlertTriangle } from 'lucide-react'
 import { useAuth } from '#/features/auth/model/use-auth'
@@ -303,37 +303,37 @@ export function DashboardContent() {
                             </Link>
                         </div>
                         <Card className="border border-border/80 bg-surface p-4">
-                            <div className="overflow-x-auto">
-                                <table className="w-full text-sm">
-                                    <thead>
-                                        <tr className="border-b border-foreground-200">
-                                            <th className="pb-2 text-left font-semibold">
-                                                Automation ID
-                                            </th>
-                                            <th className="pb-2 text-right font-semibold">
+                            <Table variant="secondary">
+                                <Table.ScrollContainer>
+                                    <Table.Content
+                                        aria-label="Top failing automations"
+                                        className="min-w-[640px]"
+                                    >
+                                        <Table.Header>
+                                            <Table.Column isRowHeader>Automation ID</Table.Column>
+                                            <Table.Column className="w-[116px] min-w-[116px] max-w-[116px] text-right">
                                                 Failed runs
-                                            </th>
-                                        </tr>
-                                    </thead>
-                                    <tbody>
-                                        {stats.runs.topFailing.map((wf) => (
-                                            <tr
-                                                key={wf.workflowId}
-                                                className="border-b border-foreground-100"
-                                            >
-                                                <td className="py-2 text-foreground-700">
-                                                    <code className="rounded bg-foreground-50 px-2 py-1 text-xs">
-                                                        {wf.workflowId.slice(0, 12)}…
-                                                    </code>
-                                                </td>
-                                                <td className="py-2 text-right font-semibold text-danger">
-                                                    {wf.failedCount}
-                                                </td>
-                                            </tr>
-                                        ))}
-                                    </tbody>
-                                </table>
-                            </div>
+                                            </Table.Column>
+                                        </Table.Header>
+                                        <Table.Body>
+                                            {stats.runs.topFailing.slice(0, 6).map((row) => (
+                                                <Table.Row key={row.workflowId} id={row.workflowId}>
+                                                    <Table.Cell>
+                                                        <code className="rounded bg-foreground-50 px-2 py-1 text-xs">
+                                                            {row.workflowId.slice(0, 12)}…
+                                                        </code>
+                                                    </Table.Cell>
+                                                    <Table.Cell className="w-[116px] min-w-[116px] max-w-[116px] text-right">
+                                                        <span className="font-semibold text-danger">
+                                                            {row.failedCount}
+                                                        </span>
+                                                    </Table.Cell>
+                                                </Table.Row>
+                                            ))}
+                                        </Table.Body>
+                                    </Table.Content>
+                                </Table.ScrollContainer>
+                            </Table>
                         </Card>
                     </div>
                 )}

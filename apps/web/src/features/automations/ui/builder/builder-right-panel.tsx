@@ -90,7 +90,7 @@ export function BuilderRightPanel({
 }) {
     if (!step) {
         return (
-            <aside className="rounded-2xl border border-border/80 bg-surface p-4">
+            <aside className="h-full min-h-0 border-l border-border/80 bg-surface p-4">
                 <p className="text-sm text-muted">Select a node to edit step details.</p>
             </aside>
         )
@@ -99,7 +99,7 @@ export function BuilderRightPanel({
     const issues = issuesForStep(stepIssues, step.id)
 
     return (
-        <aside className="h-[620px] overflow-auto rounded-2xl border border-border/80 bg-surface p-4">
+        <aside className="h-full min-h-0 overflow-auto border-l border-border/80 bg-surface p-4">
             <h2 className="text-sm font-bold uppercase tracking-[0.12em] text-muted">Step details</h2>
 
             <div className="mt-4 space-y-3">

@@ -1,4 +1,4 @@
-import { Button, Separator } from '@heroui/react'
+import { Button, Tooltip } from '@heroui/react'
 import { Link, useLocation } from '@tanstack/react-router'
 import {
     BarChart3,
@@ -6,6 +6,7 @@ import {
     Database,
     LayoutDashboard,
     LifeBuoy,
+    LogOut,
     Plug,
     Settings,
     ShieldCheck,
@@ -13,6 +14,7 @@ import {
     Workflow,
 } from 'lucide-react'
 import { env } from '#/config/env'
+import { useAuth } from '#/features/auth'
 import { usePermissions } from '#/features/auth/model/use-permissions'
 
 type NavItem = {
@@ -66,31 +68,24 @@ function SidebarLink({ item, active }: { item: NavItem; active: boolean }) {
     const Icon = item.icon
 
     return (
-        <Link
-            to={item.to}
-            className={[
-                'group flex items-center gap-3 px-3 py-2 text-sm font-medium transition-colors',
-                active
-                    ? 'bg-black text-white'
-                    : 'text-foreground hover:bg-surface-secondary',
-            ].join(' ')}
-        >
-            <Icon
-                className={
-                    active ? 'text-white' : 'text-muted group-hover:text-foreground'
-                }
-                size={18}
-            />
-            <span className="truncate">{item.label}</span>
-        </Link>
-    )
-}
-
-function SidebarSectionLabel({ children }: { children: React.ReactNode }) {
-    return (
-        <p className="px-3 pb-2 text-[10px] font-semibold uppercase tracking-[0.18em] text-muted">
-            {children}
-        </p>
+        <Tooltip delay={0}>
+            <Link
+                to={item.to}
+                aria-label={item.label}
+                className={[
+                    'group flex h-11 w-11 items-center justify-center rounded-xl transition-colors',
+                    active
+                        ? 'bg-white text-black'
+                        : 'text-white/60 hover:bg-white/10 hover:text-white',
+                ].join(' ')}
+            >
+                <Icon size={20} />
+            </Link>
+            <Tooltip.Content placement="right" showArrow>
+                <Tooltip.Arrow />
+                <p>{item.label}</p>
+            </Tooltip.Content>
+        </Tooltip>
     )
 }
 
@@ -98,6 +93,7 @@ export function DashboardSidebar() {
     const location = useLocation()
     const pathname = location.pathname
     const { has } = usePermissions()
+    const { logout } = useAuth()
 
     const visiblePrimaryNav = primaryNav.filter(
         (item) => !item.permission || has(item.permission),
@@ -111,26 +107,21 @@ export function DashboardSidebar() {
     return (
         <aside
             aria-label="Primary navigation"
-            className="fixed inset-y-0 left-0 z-40 hidden w-64 flex-col border-r border-border bg-surface lg:flex"
+            className="fixed inset-y-0 left-0 z-40 hidden w-20 flex-col border-r border-white/10 bg-neutral-950 lg:flex"
         >
             {/* Brand */}
-            <div className="flex h-16 shrink-0 items-center gap-3 border-b border-border px-5">
-                <img
-                    src="/bms-logo.png"
-                    alt="BMS Core"
-                    className="h-9 w-9 shrink-0 object-contain"
-                />
-                <div className="flex flex-col leading-tight">
-                    <span className="font-display text-sm font-extrabold tracking-tight text-foreground">
-                        BMS Core
-                    </span>
+            <div className="flex h-16 shrink-0 items-center justify-center border-b border-white/10">
+                <div
+                    aria-label="BMS Core"
+                    className="flex h-10 w-10 items-center justify-center rounded-xl bg-orange-500 text-lg font-extrabold text-white"
+                >
+                    B
                 </div>
             </div>
 
             {/* Navigation (non-scrolling, user requested fixed-float sidebar that does not scroll) */}
-            <nav className="flex flex-1 flex-col gap-6 overflow-hidden px-3 py-5">
-                <div className="flex flex-col gap-1">
-                    <SidebarSectionLabel>Platform</SidebarSectionLabel>
+            <nav className="flex flex-1 flex-col items-center gap-6 overflow-hidden py-5">
+                <div className="flex flex-col items-center gap-2">
                     {visiblePrimaryNav.map((item) => (
                         <SidebarLink
                             key={item.label}
@@ -141,8 +132,7 @@ export function DashboardSidebar() {
                 </div>
 
                 {env.enableStubNav ? (
-                    <div className="flex flex-col gap-1">
-                        <SidebarSectionLabel>Workspace</SidebarSectionLabel>
+                    <div className="flex flex-col items-center gap-2">
                         {workspaceNav.map((item) => (
                             <SidebarLink key={item.label} item={item} active={false} />
                         ))}
@@ -150,8 +140,7 @@ export function DashboardSidebar() {
                 ) : null}
 
                 {env.enableStubNav ? (
-                    <div className="mt-auto flex flex-col gap-1">
-                        <Separator className="mb-3" />
+                    <div className="mt-auto flex flex-col items-center gap-2">
                         {bottomNav.map((item) => (
                             <SidebarLink key={item.label} item={item} active={false} />
                         ))}
@@ -159,19 +148,22 @@ export function DashboardSidebar() {
                 ) : null}
             </nav>
 
-            {/* Upgrade / Tenant card */}
-            <div className="shrink-0 border-t border-border p-4">
-                <div className="flex flex-col gap-2 bg-surface-secondary p-3">
-                    <p className="text-xs font-semibold uppercase tracking-[0.14em] text-muted">
-                        Growth plan
-                    </p>
-                    <p className="text-sm font-medium leading-5 text-foreground">
-                        Unlock unlimited automations and POPIA audit exports.
-                    </p>
-                    <Button size="sm" variant="primary" className="mt-1 w-full">
-                        Upgrade
+            <div className="flex shrink-0 justify-center border-t border-white/10 py-4">
+                <Tooltip delay={0}>
+                    <Button
+                        isIconOnly
+                        aria-label="Sign out"
+                        className="h-11 w-11 min-w-11 rounded-xl text-white/60 hover:bg-white/10 hover:text-white"
+                        variant="ghost"
+                        onPress={() => void logout()}
+                    >
+                        <LogOut className="size-5" />
                     </Button>
-                </div>
+                    <Tooltip.Content placement="right" showArrow>
+                        <Tooltip.Arrow />
+                        <p>Sign out</p>
+                    </Tooltip.Content>
+                </Tooltip>
             </div>
         </aside>
     )

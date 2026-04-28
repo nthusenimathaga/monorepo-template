@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
-import { Button, Card, Input, Modal } from '@heroui/react'
+import { Button, Card, Input, ListBox, Modal, Select } from '@heroui/react'
 import { useNavigate } from '@tanstack/react-router'
-import { Plus, RefreshCw, Search } from 'lucide-react'
+import { Plus, RefreshCw } from 'lucide-react'
 import { Skeleton } from '#/components/skeleton'
 import { ThemedAlert } from '#/features/auth/ui/themed-alert'
 import { usePermissions } from '#/features/auth/model/use-permissions'
@@ -19,15 +19,6 @@ function statusMatches(workflow: Workflow, statusFilter: StatusFilter) {
     return statusFilter === 'all' || workflow.status === statusFilter
 }
 
-function matchesSearch(workflow: Workflow, search: string) {
-    const needle = search.trim().toLowerCase()
-    if (!needle) return true
-    return [workflow.name, workflow.description ?? '']
-        .join(' ')
-        .toLowerCase()
-        .includes(needle)
-}
-
 function sortableRunTime(workflow: Workflow, summaries: ReturnType<typeof useAutomationRunSummaries>['summaries']) {
     const latestRun = summaries[workflow.id]?.latestRun
     return latestRun?.startedAt ?? latestRun?.createdAt ?? workflow.updatedAt
@@ -41,7 +32,6 @@ export function AutomationsListPage() {
 
     const [name, setName] = useState('')
     const [description, setDescription] = useState('')
-    const [search, setSearch] = useState('')
     const [statusFilter, setStatusFilter] = useState<StatusFilter>('all')
     const [sortMode, setSortMode] = useState<SortMode>('last-run')
     const [createModalOpen, setCreateModalOpen] = useState(false)
@@ -56,7 +46,6 @@ export function AutomationsListPage() {
     const filteredWorkflows = useMemo(() => {
         return [...workflows]
             .filter((workflow) => statusMatches(workflow, statusFilter))
-            .filter((workflow) => matchesSearch(workflow, search))
             .sort((left, right) => {
                 if (sortMode === 'name') return left.name.localeCompare(right.name)
                 if (sortMode === 'updated') return right.updatedAt.localeCompare(left.updatedAt)
@@ -64,7 +53,7 @@ export function AutomationsListPage() {
                     sortableRunTime(left, runSummaries.summaries),
                 )
             })
-    }, [runSummaries.summaries, search, sortMode, statusFilter, workflows])
+    }, [runSummaries.summaries, sortMode, statusFilter, workflows])
 
     const counts = useMemo(
         () => ({
@@ -170,6 +159,61 @@ export function AutomationsListPage() {
                     </p>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
+                    <Select
+                        aria-label="Filter automations by status"
+                        variant="secondary"
+                        value={statusFilter}
+                        onChange={(value) => setStatusFilter(String(value) as StatusFilter)}
+                        className="w-[190px]"
+                    >
+                        <Select.Trigger className="h-10 border border-border/90 bg-surface px-3 text-sm font-medium text-foreground">
+                            <Select.Value />
+                            <Select.Indicator />
+                        </Select.Trigger>
+                        <Select.Popover>
+                            <ListBox>
+                                <ListBox.Item id="all" textValue="All statuses">
+                                    All statuses
+                                </ListBox.Item>
+                                <ListBox.Item id="active" textValue="Active">
+                                    Active
+                                </ListBox.Item>
+                                <ListBox.Item id="draft" textValue="Draft">
+                                    Draft
+                                </ListBox.Item>
+                                <ListBox.Item id="archived" textValue="Paused">
+                                    Paused
+                                </ListBox.Item>
+                            </ListBox>
+                        </Select.Popover>
+                    </Select>
+
+                    <Select
+                        aria-label="Sort automations"
+                        variant="secondary"
+                        value={sortMode}
+                        onChange={(value) => setSortMode(String(value) as SortMode)}
+                        className="w-[190px]"
+                    >
+                        <Select.Trigger className="h-10 border border-border/90 bg-surface px-3 text-sm font-medium text-foreground">
+                            <Select.Value />
+                            <Select.Indicator />
+                        </Select.Trigger>
+                        <Select.Popover>
+                            <ListBox>
+                                <ListBox.Item id="last-run" textValue="Sort: Last run">
+                                    Sort: Last run
+                                </ListBox.Item>
+                                <ListBox.Item id="updated" textValue="Sort: Updated">
+                                    Sort: Updated
+                                </ListBox.Item>
+                                <ListBox.Item id="name" textValue="Sort: Name">
+                                    Sort: Name
+                                </ListBox.Item>
+                            </ListBox>
+                        </Select.Popover>
+                    </Select>
+
                     <Button
                         variant="outline"
                         onPress={() => {
@@ -181,51 +225,10 @@ export function AutomationsListPage() {
                         <RefreshCw size={16} />
                         Refresh
                     </Button>
-                </div>
-            </div>
-
-            <Card className="border border-border/80 bg-surface p-4 sm:p-5">
-                <Card.Content className="grid gap-3 p-0 lg:grid-cols-[minmax(220px,1fr)_160px_180px_auto]">
-                    <div className="relative">
-                        <Search
-                            className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted"
-                            size={16}
-                        />
-                        <Input
-                            aria-label="Search automations"
-                            className="h-11 border-border/90 bg-background pl-9"
-                            placeholder="Search automations..."
-                            value={search}
-                            onChange={(event) => setSearch(event.target.value)}
-                        />
-                    </div>
-
-                    <select
-                        aria-label="Filter automations by status"
-                        value={statusFilter}
-                        onChange={(event) => setStatusFilter(event.target.value as StatusFilter)}
-                        className="h-11 rounded-lg border border-border/90 bg-background px-3 text-sm font-medium text-foreground focus:outline-none focus:ring-2 focus:ring-primary/30"
-                    >
-                        <option value="all">All statuses</option>
-                        <option value="active">Active</option>
-                        <option value="draft">Draft</option>
-                        <option value="archived">Paused</option>
-                    </select>
-
-                    <select
-                        aria-label="Sort automations"
-                        value={sortMode}
-                        onChange={(event) => setSortMode(event.target.value as SortMode)}
-                        className="h-11 rounded-lg border border-border/90 bg-background px-3 text-sm font-medium text-foreground focus:outline-none focus:ring-2 focus:ring-primary/30"
-                    >
-                        <option value="last-run">Sort: Last run</option>
-                        <option value="updated">Sort: Updated</option>
-                        <option value="name">Sort: Name</option>
-                    </select>
 
                     <Button
                         variant="primary"
-                        className="h-11"
+                        className="h-10"
                         isDisabled={!canCreate}
                         onPress={() => {
                             setActionError(null)
@@ -235,8 +238,8 @@ export function AutomationsListPage() {
                         <Plus size={16} />
                         New automation
                     </Button>
-                </Card.Content>
-            </Card>
+                </div>
+            </div>
 
             <div className="grid gap-3 sm:grid-cols-4">
                 <div className="border border-border/80 bg-surface p-3">
@@ -275,7 +278,7 @@ export function AutomationsListPage() {
                         No automations found
                     </Card.Title>
                     <Card.Description className="mt-2 text-sm text-muted">
-                        Adjust the search or create a new automation above.
+                        Adjust the filters or create a new automation above.
                     </Card.Description>
                 </Card>
             ) : (

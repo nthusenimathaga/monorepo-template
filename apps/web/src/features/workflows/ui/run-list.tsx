@@ -1,7 +1,9 @@
 import { useMemo, useState } from 'react'
-import { Button, Card } from '@heroui/react'
+import { Button, Card, ListBox, Select } from '@heroui/react'
+import type { ColumnDef } from '@tanstack/react-table'
 import { useNavigate } from '@tanstack/react-router'
 import { apiClient } from '#/lib/api/core/client'
+import { TanstackTable } from '#/components/ui/tanstack-table'
 import type { RunStatus, WorkflowRun } from '#/lib/api/types/contracts'
 import { ThemedAlert } from '#/features/auth/ui/themed-alert'
 import { usePermissions } from '#/features/auth/model/use-permissions'
@@ -75,8 +77,8 @@ function RunFiltersBar({
                         type="button"
                         onClick={() => toggleStatus(s)}
                         className={`rounded-full border px-2.5 py-0.5 text-xs font-semibold uppercase tracking-[0.1em] transition-colors ${filters.statuses.has(s)
-                                ? 'border-primary bg-primary/10 text-primary'
-                                : 'border-border bg-background text-muted hover:border-primary/40'
+                            ? 'border-primary bg-primary/10 text-primary'
+                            : 'border-border bg-background text-muted hover:border-primary/40'
                             }`}
                     >
                         {s}
@@ -86,20 +88,32 @@ function RunFiltersBar({
 
             {/* Trigger type */}
             {triggerTypes.length > 0 && (
-                <select
-                    value={filters.triggerType}
-                    onChange={(e) =>
-                        onChange({ ...filters, triggerType: e.target.value })
+                <Select
+                    aria-label="Filter runs by trigger"
+                    variant="secondary"
+                    value={filters.triggerType || null}
+                    onChange={(value) =>
+                        onChange({ ...filters, triggerType: value ? String(value) : '' })
                     }
-                    className="rounded-md border border-border bg-background px-2.5 py-1 text-xs text-black"
+                    className="w-[170px]"
                 >
-                    <option value="">All triggers</option>
-                    {triggerTypes.map((t) => (
-                        <option key={t} value={t}>
-                            {t}
-                        </option>
-                    ))}
-                </select>
+                    <Select.Trigger className="h-[30px] rounded-md border border-border bg-background px-2.5 py-1 text-xs text-black">
+                        <Select.Value />
+                        <Select.Indicator />
+                    </Select.Trigger>
+                    <Select.Popover>
+                        <ListBox>
+                            <ListBox.Item id="" textValue="All triggers">
+                                All triggers
+                            </ListBox.Item>
+                            {triggerTypes.map((t) => (
+                                <ListBox.Item key={t} id={t} textValue={t}>
+                                    {t}
+                                </ListBox.Item>
+                            ))}
+                        </ListBox>
+                    </Select.Popover>
+                </Select>
             )}
 
             {/* Date range */}
@@ -198,6 +212,76 @@ export function RunList({ workflowId }: { workflowId: string }) {
         [runs, filters],
     )
 
+    const runColumns = useMemo<ColumnDef<WorkflowRun>[]>(
+        () => [
+            {
+                id: 'id',
+                header: 'Run ID',
+                accessorFn: (row) => row.id,
+                cell: ({ row }) => (
+                    <span className="font-mono text-xs text-muted">{shortId(row.original.id)}</span>
+                ),
+            },
+            {
+                id: 'status',
+                header: 'Status',
+                accessorFn: (row) => row.status,
+                cell: ({ row }) => (
+                    <span
+                        className={`inline-flex rounded-full border px-2.5 py-0.5 text-xs font-semibold uppercase tracking-[0.1em] ${runStatusTone(row.original.status)}`}
+                    >
+                        {row.original.status}
+                    </span>
+                ),
+            },
+            {
+                id: 'triggerType',
+                header: 'Trigger',
+                accessorFn: (row) => row.triggerType,
+                cell: ({ row }) => row.original.triggerType,
+            },
+            {
+                id: 'startedAt',
+                header: 'Started',
+                accessorFn: (row) => row.startedAt ?? '',
+                cell: ({ row }) =>
+                    row.original.startedAt
+                        ? new Date(row.original.startedAt).toLocaleString()
+                        : '—',
+            },
+            {
+                id: 'duration',
+                header: 'Duration',
+                accessorFn: (row) => {
+                    const started = row.startedAt ? new Date(row.startedAt).getTime() : 0
+                    const completed = row.completedAt ? new Date(row.completedAt).getTime() : Date.now()
+                    return completed - started
+                },
+                cell: ({ row }) => formatDuration(row.original.startedAt, row.original.completedAt),
+            },
+            {
+                id: 'actions',
+                header: '',
+                enableSorting: false,
+                cell: ({ row }) =>
+                    canCancel && ACTIVE_STATUSES.has(row.original.status) ? (
+                        <div onClick={(e) => e.stopPropagation()}>
+                            <Button
+                                variant="outline"
+                                size="sm"
+                                isLoading={cancellingId === row.original.id}
+                                isDisabled={cancellingId !== null}
+                                onPress={() => void handleCancel(row.original.id)}
+                            >
+                                Cancel
+                            </Button>
+                        </div>
+                    ) : null,
+            },
+        ],
+        [canCancel, cancellingId],
+    )
+
     const handleCancel = async (runId: string) => {
         setCancelError(null)
         setCancellingId(runId)
@@ -289,71 +373,21 @@ export function RunList({ workflowId }: { workflowId: string }) {
 
             {!loading && filteredRuns.length > 0 && (
                 <Card className="border border-border/80 bg-surface">
-                    <div className="overflow-x-auto">
-                        <table className="w-full text-sm">
-                            <thead>
-                                <tr className="border-b border-border/60 text-left text-xs uppercase tracking-[0.12em] text-muted">
-                                    <th className="px-4 py-3 font-semibold">Run ID</th>
-                                    <th className="px-4 py-3 font-semibold">Status</th>
-                                    <th className="px-4 py-3 font-semibold">Trigger</th>
-                                    <th className="px-4 py-3 font-semibold">Started</th>
-                                    <th className="px-4 py-3 font-semibold">Duration</th>
-                                    <th className="px-4 py-3 font-semibold"></th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                {filteredRuns.map((run) => (
-                                    <tr
-                                        key={run.id}
-                                        className="cursor-pointer border-b border-border/40 last:border-0 hover:bg-muted/5"
-                                        onClick={() =>
-                                            void navigate({
-                                                to: '/activity/$runId',
-                                                params: { runId: run.id },
-                                                search: { automationId: workflowId },
-                                            })
-                                        }
-                                    >
-                                        <td className="px-4 py-3 font-mono text-xs text-muted">
-                                            {shortId(run.id)}
-                                        </td>
-                                        <td className="px-4 py-3">
-                                            <span
-                                                className={`inline-flex rounded-full border px-2.5 py-0.5 text-xs font-semibold uppercase tracking-[0.1em] ${runStatusTone(run.status)}`}
-                                            >
-                                                {run.status}
-                                            </span>
-                                        </td>
-                                        <td className="px-4 py-3 text-muted">{run.triggerType}</td>
-                                        <td className="px-4 py-3 text-muted">
-                                            {run.startedAt
-                                                ? new Date(run.startedAt).toLocaleString()
-                                                : '—'}
-                                        </td>
-                                        <td className="px-4 py-3 tabular-nums text-muted">
-                                            {formatDuration(run.startedAt, run.completedAt)}
-                                        </td>
-                                        <td
-                                            className="px-4 py-3"
-                                            onClick={(e) => e.stopPropagation()}
-                                        >
-                                            {canCancel && ACTIVE_STATUSES.has(run.status) ? (
-                                                <Button
-                                                    variant="outline"
-                                                    size="sm"
-                                                    isLoading={cancellingId === run.id}
-                                                    isDisabled={cancellingId !== null}
-                                                    onPress={() => void handleCancel(run.id)}
-                                                >
-                                                    Cancel
-                                                </Button>
-                                            ) : null}
-                                        </td>
-                                    </tr>
-                                ))}
-                            </tbody>
-                        </table>
-                    </div>
+                    <TanstackTable
+                        ariaLabel="Workflow runs"
+                        columns={runColumns}
+                        data={filteredRuns}
+                        minWidthClassName="min-w-[980px]"
+                        pageSize={12}
+                        rowClassName={() => 'cursor-pointer hover:bg-muted/5'}
+                        rowOnClick={(row) =>
+                            void navigate({
+                                to: '/activity/$runId',
+                                params: { runId: row.original.id },
+                                search: { automationId: workflowId },
+                            })
+                        }
+                    />
                     {hasMore && (
                         <div className="flex justify-center p-4">
                             <Button

@@ -83,7 +83,7 @@ export function TablesList({
                 </div>
             </div>
 
-            <div className="flex-1 overflow-y-auto p-2">
+            <div className="flex-1 overflow-y-auto px-4 py-2">
                 {loading ? (
                     <p className="px-3 py-4 text-xs font-semibold uppercase tracking-[0.14em] text-muted">
                         Loading tables...

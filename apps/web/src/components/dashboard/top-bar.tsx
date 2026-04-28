@@ -1,4 +1,5 @@
 import {
+    Button,
     Avatar,
     Badge,
     Dropdown,
@@ -6,7 +7,6 @@ import {
     Input,
     Label,
     Separator,
-    TextField,
 } from '@heroui/react'
 import { useNavigate } from '@tanstack/react-router'
 import { Bell, LogOut, Search, Settings, UserRound } from 'lucide-react'
@@ -32,35 +32,44 @@ export function DashboardTopBar() {
     const initials = getInitials(user.name, user.email)
 
     return (
-        <header className="sticky top-0 z-30 flex h-16 items-center gap-4 border-b border-border bg-background/95 px-4 backdrop-blur sm:px-6">
+        <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-4 border-b border-border bg-background/95 px-4 backdrop-blur">
             {/* Search */}
             <div className="flex min-w-0 flex-1 items-center">
-                <TextField className="w-full max-w-2xl" aria-label="Search workspace">
-                    <Label className="sr-only">Search</Label>
-                    <div className="relative w-full">
-                        <Search
-                            className="pointer-events-none absolute left-3 top-1/2 size-5 -translate-y-1/2 text-muted"
-                            aria-hidden
-                        />
-                        <Input
-                            placeholder="Search automations, integrations, activity..."
-                            variant="secondary"
-                            className="h-11 pl-10"
-                        />
+                <div className="relative w-full max-w-[320px] min-w-0">
+                    <Search
+                        className="pointer-events-none absolute left-4 top-1/2 z-10 size-4 -translate-y-1/2 text-muted"
+                        aria-hidden
+                    />
+                    <Input
+                        aria-label="Search workspace"
+                        placeholder="Search"
+                        variant="secondary"
+                        className="h-10 w-full pl-10 pr-16"
+                    />
+                    <div className="pointer-events-none absolute right-3 top-1/2 z-10 flex -translate-y-1/2 items-center gap-1 rounded-full border border-border bg-background px-2 py-1 text-[10px] font-semibold uppercase tracking-[0.08em] text-muted">
+                        <span>cmd</span>
+                        <span>K</span>
                     </div>
-                </TextField>
+                </div>
             </div>
 
             {/* Right controls */}
-            <div className="flex items-center gap-2 sm:gap-3">
+            <div className="flex shrink-0 items-center gap-2">
                 {/* Notifications */}
                 <Dropdown>
-                    <Dropdown.Trigger className="relative rounded-md p-2 hover:bg-surface-secondary">
+                    <Dropdown.Trigger>
                         <Badge.Anchor>
-                            <Bell className="size-5 text-foreground" />
-                            <Badge color="danger" size="sm" placement="top-right">
-                                3
-                            </Badge>
+                            <Button
+                                isIconOnly
+                                aria-label="Open notifications"
+                                className="relative h-10 w-10 min-w-10 rounded-full border border-border bg-surface text-foreground hover:bg-surface-secondary"
+                                variant="ghost"
+                            >
+                                <Bell className="size-4" />
+                                <Badge color="danger" size="sm" placement="top-right">
+                                    3
+                                </Badge>
+                            </Button>
                         </Badge.Anchor>
                     </Dropdown.Trigger>
                     <Dropdown.Popover className="min-w-[340px]">
@@ -120,19 +129,21 @@ export function DashboardTopBar() {
                     </Dropdown.Popover>
                 </Dropdown>
 
-                <Separator
-                    orientation="vertical"
-                    className="mx-1 hidden h-8 sm:block"
-                />
-
                 {/* Avatar menu */}
                 <Dropdown>
-                    <Dropdown.Trigger className="rounded-full">
-                        <Avatar size="sm">
-                            <Avatar.Fallback className="bg-black text-white">
-                                {initials}
-                            </Avatar.Fallback>
-                        </Avatar>
+                    <Dropdown.Trigger>
+                        <Button
+                            isIconOnly
+                            aria-label="Open account menu"
+                            className="h-10 w-10 min-w-10 rounded-full border border-border bg-surface p-0 hover:bg-surface-secondary"
+                            variant="ghost"
+                        >
+                            <Avatar size="sm">
+                                <Avatar.Fallback className="bg-black text-white">
+                                    {initials}
+                                </Avatar.Fallback>
+                            </Avatar>
+                        </Button>
                     </Dropdown.Trigger>
                     <Dropdown.Popover className="min-w-[260px]">
                         <div className="px-3 pt-3 pb-2">

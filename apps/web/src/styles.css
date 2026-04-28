@@ -92,6 +92,16 @@
   --warning-foreground: oklch(21.03% 0.0059 51.87);
 }
 
+/* Disable animations globally */
+*,
+*::before,
+*::after {
+  animation-duration: 0s !important;
+  animation-delay: 0s !important;
+  transition-duration: 0s !important;
+  transition-delay: 0s !important;
+}
+
 body {
   font-family: var(--font-sans);
   background: var(--background);

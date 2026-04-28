@@ -1,5 +1,7 @@
 import { useState } from 'react';
-import { Button, Card, Modal } from '@heroui/react';
+import { Button, Card, ListBox, Modal, Select } from '@heroui/react';
+import type { ColumnDef } from '@tanstack/react-table';
+import { TanstackTable } from '#/components/ui/tanstack-table';
 import { apiClient } from '#/lib/api/core/client';
 import { ThemedAlert } from '#/features/auth/ui/themed-alert';
 import { usePermissions } from '#/features/auth/model/use-permissions';
@@ -56,6 +58,61 @@ function WhatsappNumbersSection() {
     const [deleteError, setDeleteError] = useState<string | null>(null);
     const [deletingId, setDeletingId] = useState<string | null>(null);
     const [deleteTarget, setDeleteTarget] = useState<{ id: string; phoneNumberId: string } | null>(null);
+
+    const numberColumns: ColumnDef<(typeof numbers)[number]>[] = [
+        {
+            id: 'provider',
+            header: 'Provider',
+            accessorFn: (row) => row.provider,
+            cell: ({ row }) => row.original.provider,
+        },
+        {
+            id: 'phoneNumberId',
+            header: 'Phone number ID',
+            accessorFn: (row) => row.phoneNumberId,
+            cell: ({ row }) => <span className="font-mono text-xs text-black">{row.original.phoneNumberId}</span>,
+        },
+        {
+            id: 'displayNumber',
+            header: 'Display',
+            accessorFn: (row) => row.displayNumber ?? '',
+            cell: ({ row }) => row.original.displayNumber ?? <span className="text-muted/40">—</span>,
+        },
+        {
+            id: 'status',
+            header: 'Status',
+            accessorFn: (row) => row.status,
+            cell: ({ row }) => row.original.status,
+        },
+        {
+            id: 'lastSyncAt',
+            header: 'Last sync',
+            accessorFn: (row) => row.lastSyncAt ?? '',
+            cell: ({ row }) => formatDate(row.original.lastSyncAt),
+        },
+        {
+            id: 'actions',
+            header: '',
+            enableSorting: false,
+            cell: ({ row }) =>
+                canWrite ? (
+                    <Button
+                        variant="outline"
+                        size="sm"
+                        isLoading={deletingId === row.original.id}
+                        isDisabled={deletingId !== null}
+                        onPress={() =>
+                            setDeleteTarget({
+                                id: row.original.id,
+                                phoneNumberId: row.original.phoneNumberId,
+                            })
+                        }
+                    >
+                        Delete
+                    </Button>
+                ) : null,
+        },
+    ];
 
     const resetForm = () => {
         setProvider('cloud_api');
@@ -161,15 +218,32 @@ function WhatsappNumbersSection() {
                                 >
                                     Provider <span className="text-danger">*</span>
                                 </label>
-                                <select
-                                    id="wa-provider"
+                                <Select
+                                    aria-label="WhatsApp provider"
+                                    variant="secondary"
                                     value={provider}
-                                    onChange={(e) => setProvider(e.target.value as WhatsappProvider)}
-                                    className="rounded-lg border border-border/80 bg-background px-3 py-2 text-sm text-black focus:outline-none focus:ring-2 focus:ring-primary/40"
+                                    onChange={(value) =>
+                                        setProvider(String(value) as WhatsappProvider)
+                                    }
                                 >
-                                    <option value="cloud_api">Cloud API (Meta)</option>
-                                    <option value="infobip">Infobip</option>
-                                </select>
+                                    <Select.Trigger
+                                        id="wa-provider"
+                                        className="rounded-lg border border-border/80 bg-background px-3 py-2 text-sm text-black"
+                                    >
+                                        <Select.Value />
+                                        <Select.Indicator />
+                                    </Select.Trigger>
+                                    <Select.Popover>
+                                        <ListBox>
+                                            <ListBox.Item id="cloud_api" textValue="Cloud API (Meta)">
+                                                Cloud API (Meta)
+                                            </ListBox.Item>
+                                            <ListBox.Item id="infobip" textValue="Infobip">
+                                                Infobip
+                                            </ListBox.Item>
+                                        </ListBox>
+                                    </Select.Popover>
+                                </Select>
                             </div>
                             <div className="flex flex-col gap-1.5">
                                 <label
@@ -274,53 +348,13 @@ function WhatsappNumbersSection() {
 
             {!loading && numbers.length > 0 ? (
                 <Card className="border border-border/80 bg-surface">
-                    <div className="overflow-x-auto">
-                        <table className="w-full text-sm">
-                            <thead>
-                                <tr className="border-b border-border/60 text-left text-xs uppercase tracking-[0.12em] text-muted">
-                                    <th className="px-4 py-3 font-semibold">Provider</th>
-                                    <th className="px-4 py-3 font-semibold">Phone number ID</th>
-                                    <th className="px-4 py-3 font-semibold">Display</th>
-                                    <th className="px-4 py-3 font-semibold">Status</th>
-                                    <th className="px-4 py-3 font-semibold">Last sync</th>
-                                    <th className="px-4 py-3 font-semibold"></th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                {numbers.map((n) => (
-                                    <tr key={n.id} className="border-b border-border/40 last:border-0">
-                                        <td className="px-4 py-3 text-foreground">{n.provider}</td>
-                                        <td className="px-4 py-3 font-mono text-xs text-black">
-                                            {n.phoneNumberId}
-                                        </td>
-                                        <td className="px-4 py-3 text-muted">
-                                            {n.displayNumber ?? <span className="text-muted/40">—</span>}
-                                        </td>
-                                        <td className="px-4 py-3 text-muted">{n.status}</td>
-                                        <td className="px-4 py-3 text-muted">{formatDate(n.lastSyncAt)}</td>
-                                        <td className="px-4 py-3">
-                                            {canWrite ? (
-                                                <Button
-                                                    variant="outline"
-                                                    size="sm"
-                                                    isLoading={deletingId === n.id}
-                                                    isDisabled={deletingId !== null}
-                                                    onPress={() =>
-                                                        setDeleteTarget({
-                                                            id: n.id,
-                                                            phoneNumberId: n.phoneNumberId,
-                                                        })
-                                                    }
-                                                >
-                                                    Delete
-                                                </Button>
-                                            ) : null}
-                                        </td>
-                                    </tr>
-                                ))}
-                            </tbody>
-                        </table>
-                    </div>
+                    <TanstackTable
+                        ariaLabel="WhatsApp numbers"
+                        columns={numberColumns}
+                        data={numbers}
+                        minWidthClassName="min-w-[980px]"
+                        pageSize={8}
+                    />
                 </Card>
             ) : null}
 

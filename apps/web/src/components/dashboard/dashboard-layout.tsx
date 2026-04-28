@@ -11,7 +11,7 @@ export function DashboardLayout({
     return (
         <div className="min-h-screen bg-background">
             <DashboardSidebar />
-            <div className="flex h-screen min-h-0 flex-col lg:pl-64">
+            <div className="flex h-screen min-h-0 flex-col lg:pl-20">
                 <DashboardTopBar />
                 <main
                     className={[

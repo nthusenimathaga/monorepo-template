@@ -1,8 +1,8 @@
 import { useMemo, useState } from 'react'
 import { Button, Dropdown, Input, Label, Modal } from '@heroui/react'
-import { getCoreRowModel, useReactTable } from '@tanstack/react-table'
 import type { ColumnDef } from '@tanstack/react-table'
 import { Copy, Plus, Rows3, Trash2 } from 'lucide-react'
+import { TanstackTable } from '#/components/ui/tanstack-table'
 import { ThemedAlert } from '#/features/auth/ui/themed-alert'
 import type {
     Collection,
@@ -12,8 +12,6 @@ import type {
 } from '#/lib/api/types/contracts'
 import { getFieldTypeLabel } from '../lib/table-utils'
 import { TableCellEditor } from './table-cell-editor'
-import { TableHeader } from './table-header'
-import { TableRow } from './table-row'
 
 const fieldTypes: FieldType[] = ['text', 'number', 'boolean', 'datetime', 'json']
 
@@ -131,12 +129,6 @@ export function TablesSpreadsheet({
         ]
     }, [canDeleteRecords, canUpdateRecords, fields, onCopyRecord, onDeleteRecord, onUpdateCell])
 
-    const reactTable = useReactTable({
-        data: records,
-        columns,
-        getCoreRowModel: getCoreRowModel(),
-    })
-
     const addField = async () => {
         const name = fieldName.trim()
         if (!name) return
@@ -207,22 +199,16 @@ export function TablesSpreadsheet({
                 </div>
             ) : (
                 <div className="flex-1 overflow-auto">
-                    <table className="min-w-full border-separate border-spacing-0 text-sm">
-                        <thead className="sticky top-0 z-10">
-                            {reactTable.getHeaderGroups().map((headerGroup) => (
-                                <tr key={headerGroup.id}>
-                                    {headerGroup.headers.map((header) => (
-                                        <TableHeader key={header.id} header={header} />
-                                    ))}
-                                </tr>
-                            ))}
-                        </thead>
-                        <tbody>
-                            {reactTable.getRowModel().rows.map((row) => (
-                                <TableRow key={row.id} row={row} />
-                            ))}
-                        </tbody>
-                    </table>
+                    <TanstackTable
+                        ariaLabel={`${table.name} records`}
+                        columns={columns}
+                        data={records}
+                        minWidthClassName="min-w-[980px]"
+                        pageSize={20}
+                        rowClassName={() =>
+                            'group border-b border-border/50 bg-background last:border-b-0 hover:bg-surface/70'
+                        }
+                    />
                 </div>
             )}
 

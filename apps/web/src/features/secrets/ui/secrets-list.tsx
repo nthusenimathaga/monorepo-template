@@ -1,10 +1,20 @@
 import { useState, useMemo } from 'react';
 import { Button, Card } from '@heroui/react';
+import type { ColumnDef } from '@tanstack/react-table';
+import { TanstackTable } from '#/components/ui/tanstack-table';
 import { apiClient } from '#/lib/api/core/client';
 import { ThemedAlert } from '#/features/auth/ui/themed-alert';
 import { usePermissions } from '#/features/auth/model/use-permissions';
 import { useSecrets } from '../model/use-secrets';
 import type { SecretWorkflowUsage } from '#/lib/api/types/contracts';
+
+type SecretTableRow = {
+    id: string;
+    key: string;
+    description?: string | null;
+    createdAt: string;
+    updatedAt: string;
+};
 
 const SECRET_KEY_HELP =
     'Allowed characters: letters, numbers, underscores, dashes. Max 64 chars.';
@@ -34,6 +44,55 @@ export function SecretsList() {
     const [confirmError, setConfirmError] = useState<string | null>(null);
 
     const existingKeys = useMemo(() => new Set(secrets.map((s) => s.key)), [secrets]);
+    const secretColumns = useMemo<ColumnDef<SecretTableRow>[]>(
+        () => [
+            {
+                id: 'key',
+                header: 'Key',
+                accessorFn: (row) => row.key,
+                cell: ({ row }) => (
+                    <span className="font-mono text-xs font-semibold text-black">{row.original.key}</span>
+                ),
+            },
+            {
+                id: 'description',
+                header: 'Description',
+                accessorFn: (row) => row.description ?? '',
+                cell: ({ row }) =>
+                    row.original.description ?? <span className="text-muted/40">—</span>,
+            },
+            {
+                id: 'createdAt',
+                header: 'Created',
+                accessorFn: (row) => row.createdAt,
+                cell: ({ row }) => new Date(row.original.createdAt).toLocaleDateString(),
+            },
+            {
+                id: 'updatedAt',
+                header: 'Updated',
+                accessorFn: (row) => row.updatedAt,
+                cell: ({ row }) => new Date(row.original.updatedAt).toLocaleDateString(),
+            },
+            {
+                id: 'actions',
+                header: '',
+                enableSorting: false,
+                cell: ({ row }) =>
+                    canDelete ? (
+                        <Button
+                            variant="outline"
+                            size="sm"
+                            isLoading={deletingId === row.original.key}
+                            isDisabled={deletingId !== null}
+                            onPress={() => void openDeleteConfirm(row.original.key)}
+                        >
+                            Delete
+                        </Button>
+                    ) : null,
+            },
+        ],
+        [canDelete, deletingId],
+    );
     const trimmedKey = keyInput.trim();
     const isRotation = trimmedKey.length > 0 && existingKeys.has(trimmedKey);
 
@@ -251,55 +310,13 @@ export function SecretsList() {
 
             {!loading && secrets.length > 0 && (
                 <Card className="border border-border/80 bg-surface">
-                    <div className="overflow-x-auto">
-                        <table className="w-full text-sm">
-                            <thead>
-                                <tr className="border-b border-border/60 text-left text-xs uppercase tracking-[0.12em] text-muted">
-                                    <th className="px-4 py-3 font-semibold">Key</th>
-                                    <th className="px-4 py-3 font-semibold">Description</th>
-                                    <th className="px-4 py-3 font-semibold">Created</th>
-                                    <th className="px-4 py-3 font-semibold">Updated</th>
-                                    <th className="px-4 py-3 font-semibold"></th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                {secrets.map((secret) => (
-                                    <tr
-                                        key={secret.id}
-                                        className="border-b border-border/40 last:border-0"
-                                    >
-                                        <td className="px-4 py-3 font-mono text-xs font-semibold text-black">
-                                            {secret.key}
-                                        </td>
-                                        <td className="px-4 py-3 text-muted">
-                                            {secret.description ?? (
-                                                <span className="text-muted/40">—</span>
-                                            )}
-                                        </td>
-                                        <td className="px-4 py-3 text-muted">
-                                            {new Date(secret.createdAt).toLocaleDateString()}
-                                        </td>
-                                        <td className="px-4 py-3 text-muted">
-                                            {new Date(secret.updatedAt).toLocaleDateString()}
-                                        </td>
-                                        <td className="px-4 py-3">
-                                            {canDelete ? (
-                                                <Button
-                                                    variant="outline"
-                                                    size="sm"
-                                                    isLoading={deletingId === secret.key}
-                                                    isDisabled={deletingId !== null}
-                                                    onPress={() => void openDeleteConfirm(secret.key)}
-                                                >
-                                                    Delete
-                                                </Button>
-                                            ) : null}
-                                        </td>
-                                    </tr>
-                                ))}
-                            </tbody>
-                        </table>
-                    </div>
+                    <TanstackTable
+                        ariaLabel="Integrations"
+                        columns={secretColumns}
+                        data={secrets}
+                        minWidthClassName="min-w-[920px]"
+                        pageSize={8}
+                    />
                 </Card>
             )}
 
